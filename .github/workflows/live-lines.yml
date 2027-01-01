@@ -1,9 +1,10 @@
-# Every 15 minutes: check that each line's live times still change, and publish the lines where they do not on the live-lines
-# branch. The app hides live times for those. GitHub often starts scheduled jobs late, so a freeze can go unnoticed for longer.
+# Three times an hour, when GitHub keeps to it: check that each line's live times still change, and publish the lines where they do not on the live-lines
+# branch. The app hides live times for those. GitHub starts scheduled jobs late or not at all (none in the first four hours), so a
+# freeze can go unnoticed for longer. "Run workflow" in the Actions tab checks at once.
 # A push to another branch only tries it out.
 name: Live lines
 on:
-  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  schedule: [{ cron: "4,24,44 * * * *" }]
   push: { paths: [Tools/live_lines.py, Tools/test_live_lines.py, Tools/publish_live_lines.sh, .github/workflows/live-lines.yml] }
   workflow_dispatch:
 permissions: { contents: read }
