@@ -178,6 +178,9 @@ struct BackupNote: View {
 struct StationDepartures: View {
     @Environment(AppModel.self) private var model
     let station: String
+    /// Also lists the night buses while the subway is closed.
+    var withNightBuses = false
+    @State private var state: SubwayState?
     @State private var departures: [String: [Int]?]?
     @State private var scheduled: [String: [Date]]?
     @State private var onBackup = false
@@ -186,7 +189,13 @@ struct StationDepartures: View {
         // A stack, not a Group: .task on a Group would start one loop per row.
         VStack(alignment: .leading, spacing: 14) {
             if let departures {
-                if let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty) }
+                if let state { SubwayNote(state: state) }
+                // Before the trains, which are hours away.
+                if withNightBuses, let state, state.offersNightBuses, let here = model.network.stations[station] {
+                    NightBuses(near: here, onlyLive: state.opening == nil)
+                    if state.opening != nil { Text("First Trains").font(.headline).accessibilityAddTraits(.isHeader) }
+                }
+                if let scheduled, state?.opening == nil { ScheduledNote(hasTimes: !scheduled.isEmpty) }
                 ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
                     SplitRow {
                         LineBullet(pattern.line)
@@ -210,9 +219,10 @@ struct StationDepartures: View {
                 guard !Task.isCancelled else { return }
                 departures = answer
                 onBackup = backup
-                scheduled = model.scheduled(insteadOf: answer) { id in
-                    model.network.pattern(id)?.boardingIndex(station).map { (pattern: id, index: $0) }
-                }
+                let place = { (id: String) in model.network.pattern(id)?.boardingIndex(station).map { (pattern: id, index: $0) } }
+                let now = model.state(answer, place)
+                state = now
+                scheduled = model.scheduled(insteadOf: answer, now, place)
             }
         }
     }

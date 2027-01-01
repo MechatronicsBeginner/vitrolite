@@ -42,9 +42,17 @@ struct MapScreen: View {
 
     @ViewBuilder private var notice: some View {
         if let problem = model.problems[.trains] {
-            pill("Train times are not updating. \(problem)", "wifi.exclamationmark")
-        } else if model.trainsLoaded, model.allTrains.isEmpty, !model.onBackup {
-            pill("No trains are running right now", "moon.zzz")
+            if model.subway?.opening != nil {
+                nightPill("Train times are not updating. By the timetable, the subway is closed.", "wifi.exclamationmark")
+            } else {
+                pill("Train times are not updating. \(problem)", "wifi.exclamationmark")
+            }
+        } else if model.layers.trains, model.subway?.opening != nil {
+            nightPill("The subway is closed right now.", "moon.zzz")
+        } else if model.layers.trains, model.subway == .noTrains {
+            nightPill("No trains are running right now.", "moon.zzz")
+        } else if model.layers.trains, model.subway == .missing {
+            pill(SubwayNote.missing, "exclamationmark.triangle")
         } else if let trip = model.shownTrip {
             Button { model.shownTrip = nil } label: {
                 pill("\(trip.legs.first?.from ?? "") to \(trip.legs.last?.to ?? "")", "xmark.circle.fill")
@@ -53,6 +61,11 @@ struct MapScreen: View {
         } else if model.onBackup, model.layers.trains {
             pill(BackupNote.text, BackupNote.icon)
         }
+    }
+
+    private func nightPill(_ text: String, _ icon: String) -> some View {
+        Button { model.showNightBuses() } label: { pill(text + " See night buses", icon) }
+            .buttonStyle(.plain)
     }
 
     private func pill(_ text: String, _ icon: String) -> some View {
@@ -107,6 +120,7 @@ struct SelectionSheet: View {
             case .vehicle(let id): vehicle(id)
             case .bikes(let id): bikes(id)
             case .nearby: NearbyDetail()
+            case .nightBuses: NightDetail()
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -187,7 +201,7 @@ struct StationDetail: View {
                     .accessibilityLabel(model.savedStations.contains(station) ? "Remove from saved" : "Save station")
                 }
                 .buttonStyle(.bordered)
-                StationDepartures(station: station)
+                StationDepartures(station: station, withNightBuses: true)
                 ForEach(model.network.alerts(model.alerts, at: station)) { AlertCard(alert: $0) }
                 if access == .yes, let problem = model.elevatorProblem { Text(problem).font(.footnote).foregroundStyle(.secondary) }
                 let places = Place.all.filter { $0.station == station }
@@ -282,6 +296,7 @@ struct NearbyDetail: View {
     }
 
     @ViewBuilder private func nearby(_ here: Coordinate) -> some View {
+        if let subway = model.subway, subway.offersNightBuses { NightBuses(near: here, onlyLive: subway.opening == nil) }
         ForEach(model.nearestStations(to: here), id: \.name) { item in
             Button { model.showOnMap(.station(item.name)) } label: {
                 HStack {
