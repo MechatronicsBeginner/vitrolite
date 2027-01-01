@@ -20,7 +20,6 @@ struct MapScreen: View {
             .ignoresSafeArea()
             .accessibilityLabel("Map of Toronto transit. The Arrivals tab has the same information as a list.")
         }
-        .solidTabBarBeforeGlass()
         .overlay(alignment: .top) { notice }
         .overlay(alignment: .bottomTrailing) { controls }
         // The station opens once the search sheet is gone: two sheets cannot be up at once.
@@ -333,12 +332,5 @@ struct NearbyDetail: View {
                 StopArrivals(stop: item.stop, limit: 3)
             }
         }
-    }
-}
-
-private extension View {
-    /// Before Liquid Glass, a tab bar over a map has no background of its own, which leaves its labels unreadable.
-    @ViewBuilder func solidTabBarBeforeGlass() -> some View {
-        if #available(iOS 26, *) { self } else { toolbarBackground(.visible, for: .tabBar) }
     }
 }
