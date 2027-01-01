@@ -23,8 +23,8 @@ been compared against real trains.
 | Next up (planned, not built) | |
 | --- | --- |
 | Check the train estimator against reality | Home Screen widget |
-| Ride-along with "get off next stop" | Bus and streetcar trip planning |
-| GO Transit and UP Express | Fares |
+| Ride-along with "get off next stop" | Fares |
+| GO Transit and UP Express | |
 
 Details and what counts as done: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -86,8 +86,10 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
 
 ## Known limits
 
-- Trip plans cover the subway and LRT only. The full TTC timetable is in the app; adding buses and streetcars still needs a
-  schedule-based router such as RAPTOR.
+- Trip plans follow the TTC timetable, with live times for the first ride only. They leave out detours and closures after that.
+- Walks in trip plans are estimates: 1.3 times the straight line, at 4.5 km/h. Real paths, hills and station exits are not known.
+- On a day the timetable in the app does not cover, only subway and LRT trips that leave now can be planned.
+- Address search needs a connection. Apple Maps gets the typed words, not your location.
 - GO Transit and UP Express are not included. Metrolinx requires registering for an API key.
 - Step-free information is in `Core/Network.swift`, checked on 1 January 2027 against the TTC's rail map of 10 December
   2026. Only Islington, King (both due in 2027) and Old Mill (2028) are not step-free; update the list when they open.

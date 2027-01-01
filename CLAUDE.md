@@ -15,11 +15,15 @@
 | --- | --- |
 | Core/Network.swift (190) | stations, lines, patterns, stops, step-free list, geometry |
 | Core/Trains.swift (95) | position estimator and tracker |
-| Core/Planner.swift (100) | trip planner (Dijkstra, rapid transit only) |
-| Core/StopNumbers.swift (63) | which of the TTC's two sets of stop IDs the arrivals feed uses |
+| Core/JourneyPlanner.swift (163) | plans a trip: options, step-free, live first ride. Start here for anything about trips |
+| Core/TripSearch.swift (355) | the RAPTOR search, which vehicles to catch, and live vehicles matched to the timetable (`LiveStart`) |
+| Core/TripBoard.swift (143) | the timetable ready for searching, and walks between stops |
+| Core/Journey.swift (117) | a planned trip: walks and rides with every stop and time; `TripEnd` is where it starts or ends |
+| Core/Planner.swift (100) | older planner (Dijkstra, rapid transit only), for days no timetable covers |
+| Core/StopNumbers.swift (72) | which of the TTC's two sets of stop IDs the arrivals feed uses |
 | Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
-| Core/TransitClient.swift (298) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/TransitClient.swift (317) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
 | Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
@@ -27,19 +31,21 @@
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/refresh.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
 | Core/Surface.swift (90) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
-| Core/TripTable.swift (127) | every scheduled trip, for planning; not used on screen yet |
+| Core/TripTable.swift (127) | every scheduled trip, for planning |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
-| App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
+| App/AppModel.swift (476) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Core/VehicleMarks.swift (36) | each vehicle's picture, when it shows, and where its pointer sits |
 | Map/MarkerArt.swift (174) | marker drawing |
+| Screens/EndPicker.swift (113), App/PlaceSearch.swift (56) | choosing where a trip starts or ends; address search by Apple Maps |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
 | Tests/…/CoreTests.swift (364) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
+| Tests/…/TripSearchTests.swift | the search against brute force; after changing it, run the 500 trips named there |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.

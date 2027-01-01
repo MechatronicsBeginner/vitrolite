@@ -54,6 +54,10 @@ official feed is no help: it is stuck at 1 December 2026.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` is in one of two sets, see "Stop IDs" below. Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full. `bearing` is the direction of travel: on 1 January 2027 every one of 885 vehicles had one, and for 549 that had moved it was within 3 degrees of their actual path at the median, within 45 for 508.
 
+**Arrivals** look about 30 minutes ahead, never to the end of a longer trip, and name only the route and vehicle: no timetable trip and no
+branch. The planner matches each vehicle to the closest trip in the timetable with the same stops, and adds that trip's running times after the last prediction.
+On 1 January 2027, matched against the Sunday timetable, 1,408 of 1,442 vehicles fitted one. For 104 of those the branch could not be known, and the screen says so.
+
 **Arrivals**: a trip's first stop often has only a departure. Relationship 1 is skipped, 2 is no data.
 
 **Alerts**: no severity field. Effect 11 is accessibility (elevators and escalators), tied to platform `stop_id`s.

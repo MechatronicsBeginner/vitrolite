@@ -67,6 +67,19 @@ final class StopNumberTests: XCTestCase {
         }
     }
 
+    /// Trip plans know stops by pole number, whichever IDs the feed uses.
+    func testVehiclesKeepTheirStopsAsPoleNumbers() throws {
+        let poles = Set(Self.stops.map(\.code))
+        for ids in [StopIDs.old, .new] {
+            let sent = try trips(ids), read = Self.numbers.read(sent)
+            XCTAssertEqual(read.ids, ids)
+            XCTAssertGreaterThan(read.trips.count * 10, sent.count * 9)
+            XCTAssertTrue(read.trips.allSatisfy { $0.calls.allSatisfy { poles.contains($0.stop) } })
+            let first = try XCTUnwrap(read.trips.first), match = try XCTUnwrap(sent.first { $0.vehicle == first.vehicle && $0.route == first.route })
+            XCTAssertEqual(first.calls.map(\.stop), match.calls.compactMap { call in Self.stops.first { $0.feedID(ids) == call.stop }?.code })
+        }
+    }
+
     /// The dangerous case: every ID is in both sets, so only the distance between the stops can tell.
     func testDistanceDecidesWhenBothSetsKnowTheIDs() throws {
         let inBoth = Set(Self.stops.compactMap(\.oldID)).intersection(Self.byNewID.keys)

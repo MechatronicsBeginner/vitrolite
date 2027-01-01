@@ -10,7 +10,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 4 | Home Screen widget | M | |
 | 5 | Ride-along with "get off next stop" | M | |
 | 6 | Timetable data pipeline | M | built and updates itself, buses and streetcars included; load time on a phone waits for TestFlight |
-| 7 | Bus and streetcar trip planning | L | ready to start: the trips are in `trips.json`, read by `TripTable.swift` |
+| 7 | Bus and streetcar trip planning | L | built; speed on a phone and walking times need a real trip, and live first rides need a day with a timetable, from 3 January 2027 |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
 | 9 | Alerts for your lines | M | built; how late iOS makes them is unknown until a week on a phone |
 | 10 | Fares | S | needs 7 or 8 |
@@ -110,6 +110,16 @@ Everything about scheduled buses and streetcars depends on this.
   Trips between about 1:30 and 5 a.m. belong to the day before in the timetable, with times past 24:00.
 - Check route lists against that map, not the System or Downtown maps of 20 December 2026, which show holiday service.
 - Checked against a slow brute-force search on 500 random trips. Under 300 ms on the phone.
+
+1 January 2027, built:
+- The search agreed with brute force on all 500 random trips, half of them step-free, up to five rides. Average 6 ms, slowest 16 ms, in a release
+  build on a Linux machine. The first plan also reads the timetable, and that is the slow part: 0.34 seconds in a debug build there.
+- "Less Walking", not "least": the least can take hours longer. It counts walking five times over, and arrives at most 30 minutes later.
+- A change needs two spare minutes after the walk, one for a train. Where a later bus still leaves three, the plan leaves home later.
+- Step-free: the TTC says every streetcar is accessible (ttc.ca, Riding the Streetcar), so the City's marks for streetcar trips are ignored.
+  Its marks for stops count, and they rule out most stops on 506 and 512. Not checked against the street.
+- Dijkstra stays for days no timetable covers, such as 1 and 2 January 2027: subway and LRT only, and the screen says so.
+- Left: a trip on a phone, to check the walking estimates and the time of the first plan.
 
 ## 8. GO Transit and UP Express
 Register for the key now: approval is manual and can take up to 10 business days.
