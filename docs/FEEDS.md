@@ -13,9 +13,10 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 
 **Rail arrivals** return `[{"line":"1","direction":"1","nextTrains":"4, 8, 12","directionText":"Northbound to Finch","stopCode":"13859"}]`.
 `nextTrains` is text. Platform numbers are in `network.json`, per pattern.
-The TTC's firewall refuses an address that asks too often: on 1 January 2027, after about 430 requests in 15 seconds it
-answered 403, and worked again within 15 seconds. The exact limit is unknown. One pass over every line is 78 requests, so the
-app asks only for the trains on screen, every 30 seconds, and a test keeps it under 200 a minute.
+The TTC's firewall refuses an address that asks too often. On 1 January 2027 it answered 403 after about 430 requests in
+15 seconds from a cloud session, and worked again within 15 seconds. The simulator lost answers after far fewer, so the real
+limit is unknown. One pass over every line is 78 requests, so the app asks only for the trains on screen, every 30 seconds.
+After a 403 it pauses 15 seconds and tries once more. Tests cover both.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
 number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.

@@ -12,10 +12,11 @@ struct BikeStation: Identifiable, Hashable, Sendable {
 }
 
 enum TransitError: LocalizedError {
-    case server(String, Int), noAnswer
+    case server(String, Int), refused, noAnswer
     var errorDescription: String? {
         switch self {
         case .server(let host, let code): "\(host) answered with error \(code)."
+        case .refused: "The TTC is refusing requests for the moment."
         case .noAnswer: "The TTC subway feed is not answering."
         }
     }
@@ -39,6 +40,19 @@ actor ShortCache<Value: Sendable> {
     }
 }
 
+/// Makes every caller wait out a refusal, so the app backs off instead of asking harder.
+actor Cooldown {
+    private var until = Date.distantPast
+    private let length: TimeInterval
+    init(length: TimeInterval) { self.length = length }
+
+    func refused() { until = Date().addingTimeInterval(length) }
+    func wait() async throws {
+        let left = until.timeIntervalSinceNow
+        if left > 0 { try await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+    }
+}
+
 /// Everything the app asks the TTC and Bike Share Toronto for.
 final class TransitClient: Sendable {
     typealias Fetch = @Sendable (URL) async throws -> Data
@@ -48,8 +62,10 @@ final class TransitClient: Sendable {
     private let platforms = ShortCache<[Int]>(life: 25)
     private let trips = ShortCache<[String: [Arrival]]>(life: 25)
     private let bikeInfo = ShortCache<Data>(life: 3600)
+    private let cooldown: Cooldown
 
-    init(network: TransitNetwork, fetch: @escaping Fetch = TransitClient.live) {
+    init(network: TransitNetwork, cooldown: TimeInterval = 15, fetch: @escaping Fetch = TransitClient.live) {
+        self.cooldown = Cooldown(length: cooldown)
         self.network = network
         self.fetch = fetch
     }
@@ -72,12 +88,20 @@ final class TransitClient: Sendable {
     /// Minutes to the next trains at one platform.
     private func next(platform: String, line: TransitLine) async throws -> [Int] {
         struct Entry: Decodable { let line: String?; let nextTrains: String? }
-        let fetch = fetch
-        return try await platforms.value(platform) {
-            let data = try await fetch(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/\(platform)")!)
+        return try await platforms.value(platform) { [self] in
+            let data = try await politely(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/\(platform)")!)
             let list = try JSONDecoder().decode([Entry].self, from: data)
             return list.first { $0.line == line.rawValue }?.nextTrains.map(TrainEstimator.parse) ?? []
         }
+    }
+
+    /// One more try after a refusal, once the pause is over.
+    private func politely(_ url: URL) async throws -> Data {
+        for _ in 0..<2 {
+            try await cooldown.wait()
+            do { return try await fetch(url) } catch TransitError.server(_, let code) where code == 403 || code == 429 { await cooldown.refused() }
+        }
+        throw TransitError.refused
     }
 
     /// Next trains at a station by pattern ID. A nil value means that platform did not answer.
@@ -100,13 +124,15 @@ final class TransitClient: Sendable {
     func trainPositions(on patterns: [Pattern]) async throws -> [String: [Double]] {
         let jobs = patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
         let answers = await ask(jobs)
-        guard answers.contains(where: { $0.next != nil }) else { throw TransitError.noAnswer }
+        // With most platforms silent, trains would vanish from the map as if they were not running.
+        let failures = answers.compactMap(\.failure)
+        guard failures.count * 2 <= answers.count else { throw failures.first { $0 is TransitError } ?? TransitError.noAnswer }
         return Dictionary(grouping: answers, by: \.pattern.id).mapValues { group in
             TrainEstimator.locate(minutes: group[0].pattern.minutes, readings: group.compactMap { a in a.next.map { (a.index, $0) } })
         }
     }
 
-    private struct Answer: Sendable { let pattern: Pattern, index: Int, next: [Int]? }
+    private struct Answer: Sendable { let pattern: Pattern, index: Int, next: [Int]?, failure: (any Error)? }
 
     /// Asks many platforms, eight at a time.
     private func ask(_ jobs: [(Pattern, Int)]) async -> [Answer] {
@@ -114,7 +140,12 @@ final class TransitClient: Sendable {
             var waiting = jobs.makeIterator(), done: [Answer] = []
             func add(_ job: (Pattern, Int)) {
                 let (pattern, index) = job
-                group.addTask { Answer(pattern: pattern, index: index, next: try? await self.next(platform: pattern.platforms[index], line: pattern.line)) }
+                group.addTask {
+                    do {
+                        let next = try await self.next(platform: pattern.platforms[index], line: pattern.line)
+                        return Answer(pattern: pattern, index: index, next: next, failure: nil)
+                    } catch { return Answer(pattern: pattern, index: index, next: nil, failure: error) }
+                }
             }
             for _ in 0..<8 { if let job = waiting.next() { add(job) } }
             while let answer = await group.next() {

@@ -209,6 +209,21 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(arrivals.count, 2)
     }
 
+    func testRefusalPausesThenTriesOnceMore() async {
+        let start = Date()
+        let recovering = TransitClient(network: network, cooldown: 0.3) { _ in
+            if Date().timeIntervalSince(start) < 0.2 { throw TransitError.server("ntas.ttc.ca", 403) }
+            return Data(#"[{"line":"1","nextTrains":"3"}]"#.utf8)
+        }
+        let union = await recovering.departures(at: "Union")
+        XCTAssertEqual(union, ["1:0": [3], "1:1": [3]])
+
+        let refusing = TransitClient(network: network, cooldown: 0.01) { _ in throw TransitError.server("ntas.ttc.ca", 403) }
+        do { _ = try await refusing.trainPositions(on: network.patterns(on: .four)); XCTFail("should throw") } catch {
+            guard case TransitError.refused = error else { return XCTFail("the screen should say why: \(error)") }
+        }
+    }
+
     func testDeadFeedIsReportedNotHidden() async {
         let client = TransitClient(network: network) { _ in throw URLError(.notConnectedToInternet) }
         do { _ = try await client.trainPositions(on: network.patterns); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }

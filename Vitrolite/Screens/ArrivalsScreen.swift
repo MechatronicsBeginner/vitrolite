@@ -31,6 +31,9 @@ struct ArrivalsScreen: View {
                 }
                 .pickerStyle(.segmented)
                 ForEach(model.alerts.filter { $0.affects(model.line) }.prefix(3)) { AlertCard(alert: $0) }
+                if let problem = model.problems[.trains] {
+                    Label("Train times are not updating. \(problem)", systemImage: "wifi.exclamationmark").font(.subheadline)
+                }
                 diagram(pattern)
             }
             .padding(16)
