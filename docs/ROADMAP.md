@@ -72,6 +72,10 @@ Everything about scheduled buses and streetcars depends on this.
 - Start from an address, a saved place or "here".
 - Choices: fastest, fewest transfers, least walking, step-free.
 - Live delays applied to the first leg. Blue Night routes work after 1:30 a.m.
+- Overnight: the TTC's Blue Night Network map (10 December 2026) has 35 routes, 300 to 396. They are separate routes, not
+  late runs of the day ones: 307 Bathurst is a bus though 511 is a streetcar, and 300 and 334 stand in for Lines 2 and 5.
+  Trips between about 1:30 and 5 a.m. belong to the day before in the timetable, with times past 24:00.
+- Check route lists against that map, not the System or Downtown maps of 20 December 2026, which show holiday service.
 - Checked against a slow brute-force search on 500 random trips. Under 300 ms on the phone.
 
 ## 8. GO Transit and UP Express

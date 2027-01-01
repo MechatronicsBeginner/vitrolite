@@ -90,8 +90,8 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
 - Trip plans cover the subway and LRT only. Adding buses and streetcars needs the full TTC timetable and a
   schedule-based router such as RAPTOR.
 - GO Transit and UP Express are not included. Metrolinx requires registering for an API key.
-- Step-free information is in `Core/Network.swift`, checked on 1 January 2027. College, King and Museum were due to get
-  elevators by the end of 2026; update the list when they open.
+- Step-free information is in `Core/Network.swift`, checked on 1 January 2027 against the TTC's rail map of 10 December
+  2026. Only Islington, King (both due in 2027) and Old Mill (2028) are not step-free; update the list when they open.
 - An elevator outage rules out the whole station, even if another elevator there still works.
 - `ntas.ttc.ca` is public but undocumented, and can change without notice.
 - Stations and running times are from November 2026, bus stops from March 2026.

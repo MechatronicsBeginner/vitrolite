@@ -46,6 +46,9 @@ first, and later names are directions. Trust the name over the `stop_id`s: Museu
 
 **Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
 
+**Route names**: `routes.json` came from an extract that lacked 15 routes, the new 345 and 373 night buses among them. Added on
+1 January 2027 from ttc.ca. The TTC's maps are its copyright: cite them by title and date, never commit them.
+
 **Files**: `stops.json` rows are `[id, code, name, lat, lon]`. `network.json` patterns are keyed `line:direction` with
 `stops` (platforms), `names` and `t` (minutes from the start).
 
