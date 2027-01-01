@@ -40,10 +40,13 @@ struct RideScreen: View {
                 source(ride, k)
                 if leg.told == nil, next <= 2 { gotOn(k) }
                 Menu {
-                    ForEach(Array(leg.ride.calls.indices.dropLast()), id: \.self) { stop in
-                        Button(leg.ride.calls[stop].name) { model.companion.left(stop, of: k) }
+                    Section("Which stop are you leaving now?") {
+                        ForEach(Array(leg.ride.calls.indices.dropLast()), id: \.self) { stop in
+                            Button(leg.ride.calls[stop].name) { model.companion.left(stop, of: k) }
+                        }
                     }
-                } label: { Label("I’m Leaving Another Stop", systemImage: "location") }
+                    // A menu's label is cut off, not wrapped, at the largest text sizes, so it stays short.
+                } label: { Label("Correct My Stop", systemImage: "location") }
             }
             stops(ride, k, from: next, title: "Stops Left")
         case .walking:

@@ -16,6 +16,9 @@ final class RideCompanion {
 
     init() {
         ride = Store.load("ride")
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "startRide") { ride = nil }
+        #endif
         if let ride, ride.arrives < now - 1800 { self.ride = nil }
         // The app can be closed or updated in the middle of a trip, and leave these behind.
         if ride == nil { clear(ids: (0..<10).map { "ride-\($0)" }) }

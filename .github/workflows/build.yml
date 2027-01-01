@@ -128,7 +128,8 @@ jobs:
           xcrun simctl ui "$PHONE" appearance light; xcrun simctl ui "$PHONE" content_size large
           # A subway trip with today's live trains, followed for a minute, and then the Dynamic Island over another app.
           UNION=$(printf '<%s>' "$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')")
-          photo ride-live 75 -tab plan -startRide YES -tripFrom "$UNION"
+          EGLINTON=$(printf '<%s>' "$(printf '{"kind":"station","name":"Eglinton"}' | xxd -p | tr -d '\n')")
+          photo ride-live 75 -tab plan -startRide YES -tripFrom "$UNION" -tripTo "$EGLINTON"
           if [[ ride-island == *"$ONLY"* ]]; then
             xcrun simctl launch "$PHONE" com.apple.Preferences; sleep 8; xcrun simctl io "$PHONE" screenshot screens/ride-island.png
           fi
