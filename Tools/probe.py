@@ -8,7 +8,7 @@ before=json.load(open("before.json"))
 print("PLATFORM=CODE",[r for r in before if r[1] in plat],[s for s in S if s["stop_id"] in plat&{r[1] for r in before}])
 print("ODD",[s for s in S if s["stop_id"]!=s["stop_code"]][:5])
 rows=json.load(open("Vitrolite/Resources/stops.json"))
-new={r[1]:r[3:5] for r in rows}; old={r[0]:r[3:5] for r in rows if r[0]}; toold={r[1]:r[0] for r in rows}
+nid=lambda r:(r+[r[1]])[5]; new={nid(r):r[3:5] for r in rows}; old={r[0]:r[3:5] for r in rows if r[0]}; toold={nid(r):r[0] for r in rows}
 names={r["route_id"]:r["route_short_name"] for r in R("routes.txt")}; rt={t["trip_id"]:names[t["route_id"]] for t in R("trips.txt")}
 seqs=collections.defaultdict(list)
 for s in R("stop_times.txt"): seqs[s["trip_id"]].append((int(s["stop_sequence"]),s["stop_id"]))
@@ -22,7 +22,7 @@ def vote(c):
     for a,b in zip(c,c[1:]):
         x,y=near(old,a,b),near(new,a,b); o+=x and not y; n+=y and not x
     return "old" if o>n else "new" if n>o else "none"
-for LIM in (500,1000,1500,2500):
+for LIM in (1500,):
     for cut in (2,5,1000):
         r={w:collections.Counter() for w in("old","new")}
         for (_,c),k in shapes.items():
