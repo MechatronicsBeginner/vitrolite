@@ -166,3 +166,4 @@ public extension View {
 }
 public extension View { func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { Mod() } }
 public extension View { func scrollIndicatorsFlash(onAppear: Bool) -> some View { Mod() } }
+public extension View { func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { Mod() } }

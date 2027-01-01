@@ -360,3 +360,11 @@ struct StationPicker: View {
         }
     }
 }
+
+extension Set {
+    /// Membership as an on and off value, for a switch.
+    subscript(member: Element) -> Bool {
+        get { contains(member) }
+        set { if newValue { insert(member) } else { remove(member) } }
+    }
+}

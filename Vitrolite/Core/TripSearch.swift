@@ -18,13 +18,16 @@ struct TripSearch: Sendable {
     private(set) var start: Int32
     private let groups: [[Group]]
 
-    /// - Parameter days: service days with the number of their period in the board.
-    init(_ board: TripBoard, days: [(period: Int, day: TripTable.Day)], at now: Date) {
+    /// - Parameters:
+    ///   - days: service days with the number of their period in the board.
+    ///   - avoiding: routes to leave out. Without trips, a line is never ridden, and no live vehicle is matched to it.
+    init(_ board: TripBoard, days: [(period: Int, day: TripTable.Day)], at now: Date, avoiding: Set<String> = []) {
         self.board = board
         let base = days.map(\.day.start).min() ?? now, start = Int32(now.timeIntervalSince(base))
         (self.base, self.start) = (base, start)
         let offsets = days.map { (period: $0.period, services: $0.day.services, seconds: Int32($0.day.start.timeIntervalSince(base))) }
         groups = board.lines.map { line in
+            guard !avoiding.contains(line.route) else { return [] }
             let longest = line.runs.reduce(0) { max($0, $1.last!) }
             var trips: [(start: Int32, run: Int32)] = []
             for day in offsets where day.period == line.period {
