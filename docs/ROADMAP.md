@@ -20,6 +20,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
+| 18 | Map focused on a planned trip | S | built; dragging the panel and following a real trip need a phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -188,6 +189,14 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - Close up, each vehicle is a badge: Apple's train, streetcar or bus picture, the line or route number, and a pointer for direction.
 - Further out it shrinks to a small arrowhead, or a dot when the TTC sends no direction. A selected vehicle keeps its picture.
 - The layer menu uses the same pictures, so it doubles as the key to the map.
+
+## 18. Map focused on a planned trip
+- Other lines fade to 15%. Other stations, stops and vehicles are hidden. "Only This Trip" in the layer menu brings them back.
+- Start, changes and end have their own marks and names. Walks are dashed straight lines, not streets.
+- Vehicles: the next three trains, buses or streetcars to each stop where the rider gets on, from an hour before. Once a ride
+  starts, also those further along it. Buses are matched by the TTC's predicted stops, not by route number.
+- The summary sits over the bottom of the map. Opened, it lists the steps, and tapping one moves the map there.
+- If the buses' feeds fail, the panel says so and shows none.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.
