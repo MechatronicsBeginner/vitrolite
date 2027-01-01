@@ -51,7 +51,9 @@ struct ArrivalsScreen: View {
                     SubwayNote(state: state)
                     if state.offersNightBuses { Button("Night Buses", systemImage: "moon.stars") { model.showNightBuses() }.buttonStyle(.bordered) }
                 }
-                if loaded == pattern.id, let scheduled, state?.opening == nil { ScheduledNote(hasTimes: !scheduled.isEmpty) }
+                if loaded == pattern.id, let scheduled, state?.opening == nil { 
+                    ScheduledNote(hasTimes: !scheduled.isEmpty, stopped: model.stoppedLines.contains(pattern.line) ? pattern.line : nil)
+                 }
                 diagram(pattern)
             }
             .padding(16)

@@ -18,6 +18,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 | 13 | Follow the TTC's new stop IDs | S | built; the live feed switched on 1 January 2027, and is checked once more on 3 January |
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
+| 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -154,3 +155,9 @@ Background in FEEDS.md. Wrong times at the right stop would look live and break 
   pages say so and show no times.
 - Saved stops survive the change, matched by pole number.
 - Checked against the live feed again on 3 January 2027, when the timetable starts, and the result recorded in FEEDS.md.
+
+## 15. Hide live times that stopped changing
+Found 1 January 2027 on Line 6, whose times from the TTC were frozen. See "Stopped lines" in FEEDS.md.
+- A stopped line shows timetable times marked "scheduled, not live", says why, and has no trains on the map.
+- Every line is watched from outside the app, because nobody sees a freeze in the ten seconds they look.
+- It switches back by itself. Check that when Line 6 recovers, and compare its times with real trains once.

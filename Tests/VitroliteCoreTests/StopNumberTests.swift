@@ -27,7 +27,7 @@ final class StopNumberTests: XCTestCase {
 
     private func client(_ trips: [SurfaceTrip]) -> TransitClient {
         let data = Self.feed(trips)
-        return TransitClient(network: CoreTests.network, stops: Self.stops) { _ in data }
+        return TransitClient(network: CoreTests.network, stops: Self.stops, lines: .allLive) { _ in data }
     }
 
     static func feed(_ trips: [SurfaceTrip]) -> Data {
