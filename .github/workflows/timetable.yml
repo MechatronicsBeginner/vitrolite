@@ -5,7 +5,7 @@
 name: Timetable
 on:
   schedule: [{ cron: "0 9 * * 1" }, { cron: "0 9 * * 0,2-6" }]
-  push: { paths: [Tools/timetable.py, Tools/test_timetable.py, Tools/publish_timetable.sh, .github/workflows/timetable.yml] }
+  push: { paths: [Tools/trips.py, Tools/timetable.py, Tools/test_timetable.py, Tools/publish_timetable.sh, .github/workflows/timetable.yml] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "timetable-${{ github.ref }}" }
@@ -23,10 +23,17 @@ jobs:
           git show FETCH_HEAD:timetable.json > Vitrolite/Resources/timetable.json
       - run: python3 Tools/timetable.py | tee report.txt
         shell: bash # stops if the script does, even though tee succeeds
+      - name: Measure
+        if: github.ref != 'refs/heads/main'
+        run: |
+          python3 -c "
+          import sys, shutil; sys.path.insert(0, 'Tools')
+          import timetable; f, _ = timetable.download(); shutil.copy(f.name, '/tmp/city.zip')" && python3 Tools/trips.py /tmp/city.zip | tee measure.txt
+        shell: bash
       - run: swift test # a pull request opened by this job does not start the usual checks
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: timetable, path: "report.txt\nVitrolite/Resources/timetable.json", retention-days: 7 }
+        with: { name: timetable, path: "measure.txt\nreport.txt\nVitrolite/Resources/timetable.json", retention-days: 7 }
   publish:
     needs: rebuild
     if: github.ref == 'refs/heads/main'

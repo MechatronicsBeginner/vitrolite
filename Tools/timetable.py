@@ -35,6 +35,19 @@ def seconds(text):
     return int(h) * 3600 + int(m) * 60 + int(s)
 
 
+def calendar(rows, used):
+    """The days each of the `used` services runs. `rows` reads one of the City's files."""
+    services = {c["service_id"]: {"days": "".join(c[d] for d in DAYS), "from": c["start_date"], "to": c["end_date"], "add": [], "drop": []}
+                for c in rows("calendar.txt") if c["service_id"] in used}
+    for c in rows("calendar_dates.txt"):
+        if c["service_id"] in used:
+            s = services.setdefault(c["service_id"], {"days": "0000000", "from": c["date"], "to": c["date"], "add": [], "drop": []})
+            s["add" if c["exception_type"] == "1" else "drop"].append(c["date"])
+    for s in services.values():
+        s["add"].sort(); s["drop"].sort()
+    return services
+
+
 def build(path, published):
     z = zipfile.ZipFile(path)
 
@@ -73,16 +86,7 @@ def build(path, published):
         number = runs[key].setdefault(run, len(runs[key]))
         departures[key][service].append((start, number))
 
-    used = {service for _, service in trips.values()}
-    services = {c["service_id"]: {"days": "".join(c[d] for d in DAYS), "from": c["start_date"], "to": c["end_date"], "add": [], "drop": []}
-                for c in rows("calendar.txt") if c["service_id"] in used}
-    for c in rows("calendar_dates.txt"):
-        if c["service_id"] in used:
-            s = services.setdefault(c["service_id"], {"days": "0000000", "from": c["date"], "to": c["date"], "add": [], "drop": []})
-            s["add" if c["exception_type"] == "1" else "drop"].append(c["date"])
-    for s in services.values():
-        s["add"].sort(); s["drop"].sort()
-
+    services = calendar(rows, {service for _, service in trips.values()})
     print("published", published, "| trips", len(trips), "| left out", unmatched)
     print("services", json.dumps(services))
     print("platforms not in network.json:", unknown.most_common(20))
