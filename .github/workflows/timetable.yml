@@ -29,6 +29,9 @@ jobs:
           python3 -c "
           import sys, shutil; sys.path.insert(0, 'Tools')
           import timetable; f, _ = timetable.download(); shutil.copy(f.name, '/tmp/city.zip')" && python3 Tools/trips.py /tmp/city.zip | tee measure.txt
+          python3 -c "
+          text = open('measure.txt').read()
+          for i in range(0, min(len(text), 27000), 3000): print('::notice title=part::' + text[i:i+3000].replace('%', '%25').replace('\n', '%0A'))"
         shell: bash
       - run: swift test # a pull request opened by this job does not start the usual checks
       - uses: actions/upload-artifact@v4
