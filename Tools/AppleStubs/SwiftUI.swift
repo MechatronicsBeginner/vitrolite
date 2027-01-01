@@ -17,7 +17,7 @@ public struct Mod: Prim {}
 @propertyWrapper @dynamicMemberLookup public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { self }; public subscript<U>(dynamicMember k: WritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Bindable<T: AnyObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() }; public var projectedValue: Bindable<T> { self }; public subscript<U>(dynamicMember k: ReferenceWritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper public struct ScaledMetric<T: BinaryFloatingPoint> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize: Int, Comparable { case large, xLarge; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
+public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large }; public var timeZone: TimeZone { get { .current } set {} } }; public enum DynamicTypeSize: Int, Comparable { case large, xLarge; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
 public enum ScenePhase { case active, inactive, background }
 @MainActor public struct DismissAction { nonisolated init() {}; public func callAsFunction() {} }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) {}; public init(_ t: T.Type) where T: AnyObject, T: Observable {}; public var wrappedValue: T { fatalError() } }
@@ -121,3 +121,16 @@ public extension View {
 @MainActor public protocol UIViewRepresentable: Prim { associatedtype UIViewType: UIView; associatedtype Coordinator; func makeUIView(context: Context) -> UIViewType; func updateUIView(_ v: UIViewType, context: Context); func makeCoordinator() -> Coordinator; static func dismantleUIView(_ v: UIViewType, coordinator: Coordinator) }
 public extension UIViewRepresentable { typealias Context = RepContext<Self> }
 public struct Link<L: View>: Prim { public init<S: StringProtocol>(_ s: S, destination: URL) where L == Text {} }
+// line alerts
+public extension Toggle { init(isOn: Binding<Bool>, @ViewBuilder label: () -> L) { fatalError() } }
+public struct DatePickerComponents: OptionSet, Sendable { public init(rawValue: UInt) { self.rawValue = rawValue }; public let rawValue: UInt; public static let hourAndMinute = Self(rawValue: 1), date = Self(rawValue: 2) }
+public struct DatePicker<L: View>: Prim { public init<S: StringProtocol>(_ s: S, selection: Binding<Date>, displayedComponents: DatePickerComponents = [.hourAndMinute, .date]) where L == Text {} }
+public extension View {
+  func badge(_ count: Int) -> some View { Mod() }; func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { Mod() }
+  func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: () -> V) -> some View { Mod() }
+  func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View { Mod() }
+}
+public struct BackgroundTask<Request, Response>: Sendable {}
+public extension BackgroundTask where Request == Void, Response == Void { static func appRefresh(_ identifier: String) -> BackgroundTask<Void, Void> { .init() } }
+struct SceneMod: Scene {}
+public extension Scene { func backgroundTask<D: Sendable, R: Sendable>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene { SceneMod() } }

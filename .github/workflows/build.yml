@@ -1,6 +1,7 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
+# [shots=alert] takes only the pictures with "alert" in their name, which is much quicker.
 # Add [live] to ask the TTC which stop IDs its arrivals use, and whether its alerts keep their IDs.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
@@ -39,9 +40,16 @@ jobs:
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
         run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json && test -f night.json
+      - name: Check iOS will allow background checks
+        run: |
+          PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
+          test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw $PLIST)" = "$(plutil -extract CFBundleIdentifier raw $PLIST).alerts"
+          test "$(plutil -extract UIBackgroundModes.0 raw $PLIST)" = fetch
       - name: Photograph every tab
-        if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
+        if: inputs.shots || contains(github.event.head_commit.message, '[shots')
         continue-on-error: true
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           APP=io.github.mechatronicsbeginner.vitrolite
           xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Debug -sdk iphonesimulator \
@@ -50,8 +58,10 @@ jobs:
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           mkdir -p screens
+          ONLY=$(printf '%s' "$MESSAGE" | grep -oE '\[shots=[a-z-]+\]' | head -1 | sed 's/.*=//; s/\]//' || true)
           photo() { # file name, seconds to wait, launch arguments
             local name="$1" wait="$2"; shift 2
+            [[ "$name" == *"$ONLY"* ]] || return 0
             xcrun simctl terminate "$PHONE" $APP || true
             xcrun simctl launch "$PHONE" $APP "$@"
             sleep "$wait"
@@ -73,8 +83,17 @@ jobs:
             photo "$look-closed-failed" 12 -tab map -station Kennedy -scheduledAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-line" 12 -tab arrivals -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-station-alerts" 12 -tab map -station Spadina # an escalator is out there until April 2027
+            # Lines 1 and 2, weekdays 7 to 7, with elevators. Saved settings are JSON data, written here in hexadecimal.
+            WATCH="<$(printf '{"isOn":true,"lines":["1","2"],"elevators":true,"days":[2,3,4,5,6],"start":420,"end":1140}' | xxd -p | tr -d '\n')>"
+            photo "$look-alert-settings" 12 -tab saved -alertSettings YES -alertWatch "$WATCH"
+            photo "$look-alerts-saved" 12 -tab saved -alertWatch "$WATCH"
+            photo "$look-alerts-badge" 12 -tab explore -alertWatch "$WATCH" -alertMemory '<7b22656e7472696573223a7b7d7d>'
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
+          # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
+          photo try-alerts 25 -tab saved -tryAlerts YES
+          [[ try-alerts == *"$ONLY"* ]] || exit 0
+          cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/alerts.txt" alerts.log; cat alerts.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Vitrolite, path: "screens\n*.log", if-no-files-found: ignore, retention-days: 7 }

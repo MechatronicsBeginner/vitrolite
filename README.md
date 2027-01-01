@@ -12,7 +12,7 @@ Named after the glass tile in the original 1954 subway stations.
 | **Arrivals** | A line diagram with every station and the trains moving along it |
 | **Plan** | Subway and LRT trips, with a step-free filter that avoids stations with an elevator out |
 | **Explore** | Places to eat, see and go out, sorted by the station you get off at |
-| **Saved** | Starred stations and stops, a stop finder, service alerts and line colour settings |
+| **Saved** | Starred stations and stops, a stop finder, service alerts, notifications for your lines, and line colour settings |
 
 ## Status
 
@@ -24,8 +24,7 @@ been compared against real trains.
 | --- | --- |
 | Check the train estimator against reality | Home Screen widget |
 | Ride-along with "get off next stop" | Bus and streetcar trip planning |
-| GO Transit and UP Express | Alerts for your lines |
-| Fares | |
+| GO Transit and UP Express | Fares |
 
 Details and what counts as done: [docs/ROADMAP.md](docs/ROADMAP.md).
 

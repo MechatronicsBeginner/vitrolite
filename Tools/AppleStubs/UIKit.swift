@@ -23,4 +23,5 @@ public struct Selector { public init(_ s: String) {} }
 @MainActor public class UIGestureRecognizer: NSObject { public enum State { case began, changed, ended }; public var state: State { .began }; public weak var delegate: (any UIGestureRecognizerDelegate)?; public init(target: Any?, action: Selector?) {} }
 public class UIPanGestureRecognizer: UIGestureRecognizer {}
 @MainActor public protocol UIGestureRecognizerDelegate: NSObjectProtocol { func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool }
-@MainActor public class UIApplication { public class var openSettingsURLString: String { "" } }
+@MainActor public class UIApplication { public class var openSettingsURLString: String { "" }; public class var shared: UIApplication { fatalError() }; public var backgroundRefreshStatus: UIBackgroundRefreshStatus { .available } }
+public enum UIBackgroundRefreshStatus: Int { case restricted, denied, available }

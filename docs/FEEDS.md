@@ -48,6 +48,8 @@ platforms are dropped. A platform it leaves out is "no answer", never "no trains
 
 **Alerts**: no severity field. Effect 11 is accessibility (elevators and escalators), tied to platform `stop_id`s.
 `active_period` can lie in the future, so filter by time.
+Each alert has its own number as ID. All 25 kept theirs over two minutes on 1 January 2027, so the app uses it to avoid notifying twice.
+Elevator and escalator alerts name no route, only platforms. `LIVE_TTC=1 swift test --filter testLiveAlerts` checks this again.
 Titles look like `Dupont: Escalator 2S1E out of service from Line 1 Finch via Union platform to concourse…`: the station comes
 first, and later names are directions. Trust the name over the `stop_id`s: Museum's alerts also list Aga Khan Park & Museum.
 
