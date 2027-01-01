@@ -6,6 +6,7 @@ public protocol AppIntent { static var title: LocalizedStringResource { get }; i
   associatedtype Result: IntentResult = EmptyResult; associatedtype SummaryContent: ParameterSummary = EmptySummary
   func perform() async throws -> Result; @ParameterSummaryBuilder<Self> static var parameterSummary: SummaryContent { get } }
 public extension AppIntent where SummaryContent == EmptySummary { static var parameterSummary: EmptySummary { .init() } }
+public protocol ToolIntent: AppIntent {}
 public protocol LiveActivityIntent: AppIntent {}
 public protocol OpenIntent: AppIntent { associatedtype Value; var target: Value { get set } }
 // results
@@ -39,7 +40,7 @@ public protocol WidgetConfigurationIntent: AppIntent {}
 public extension WidgetConfigurationIntent { func perform() async throws -> EmptyResult { .init() } }
 public struct IntentDescription { public init(_ s: LocalizedStringResource) {} }
 public struct LocalizedStringResource: ExpressibleByStringInterpolation { public init(stringLiteral: String) {} }
-@propertyWrapper public struct IntentParameter<T> {
+@propertyWrapper public final class IntentParameter<T> {
   public init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil) {}; public init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default: T) {}
   public var projectedValue: IntentParameter<T> { self }; public func needsValueError(_ d: IntentDialog? = nil) -> any Error { CancellationError() }
   public var wrappedValue: T { get { fatalError() } set {} } }

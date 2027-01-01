@@ -38,8 +38,6 @@ for m in CoreLocation CoreSpotlight UIKit MapKit SwiftUI AppIntents ActivityKit 
 done
 cp -r Vitrolite/{App,Map,Screens,Core,Widget,Intents} VitroliteWidget $OUT/src/
 sed -i 's/@objc dynamic //; s/@objc //; s/#selector(\([a-z]*\))/Selector("\1")/' $OUT/src/Map/*.swift
-# Apple's macros have no stand-ins.
-sed -i '/^@AppIntent(/d' $OUT/src/Intents/*.swift
 # The widget is built from its own folder, Core, and the files project.pbxproj shares with it.
 typecheck() { # log file, sources
   local log="$1"; shift

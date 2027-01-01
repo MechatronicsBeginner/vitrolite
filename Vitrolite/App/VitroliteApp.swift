@@ -39,7 +39,7 @@ struct LaunchView: View {
     @ViewBuilder private var content: some View {
         if let model {
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else { RootView().environment(model) }
+            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else if UserDefaults.standard.bool(forKey: "answers") { AnswerGallery() } else { RootView().environment(model) }
             #else
             RootView().environment(model)
             #endif
