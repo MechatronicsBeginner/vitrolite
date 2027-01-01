@@ -25,7 +25,7 @@ final class SubwayBackupTests: XCTestCase {
     }
 
     private func client(_ ttc: TTC, rest: TimeInterval = 30) -> TransitClient {
-        TransitClient(network: network, stops: [], cooldown: 0.01, rest: rest, retry: 0.01) { try await ttc.answer($0) }
+        TransitClient(network: network, stops: [], lines: .allLive, cooldown: 0.01, rest: rest, retry: 0.01) { try await ttc.answer($0) }
     }
 
     /// A GTFS-Realtime message: one list of (platform, minutes from now) per train.
@@ -124,8 +124,8 @@ final class SubwayBackupTests: XCTestCase {
     /// The real TTC, only when asked: LIVE_TTC=1 swift test --filter testLive
     func testLiveBackupAgreesWithUsualSource() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_TTC"] != nil, "needs the TTC")
-        let usual = TransitClient(network: network, stops: [])
-        let broken = TransitClient(network: network, stops: []) { url in
+        let usual = TransitClient(network: network, stops: [], lines: .allLive)
+        let broken = TransitClient(network: network, stops: [], lines: .allLive) { url in
             if url.host == "ntas.ttc.ca" { throw TransitError.server("ntas.ttc.ca", 500) }
             return try await TransitClient.live(url)
         }

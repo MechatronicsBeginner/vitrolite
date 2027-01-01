@@ -1,0 +1,41 @@
+# Every 15 minutes: check that each line's live times still change, and publish the lines where they do not on the live-lines
+# branch. The app hides live times for those. GitHub often starts scheduled jobs late, so a freeze can go unnoticed for longer.
+# A push to another branch only tries it out.
+name: Live lines
+on:
+  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  push: { paths: [Tools/live_lines.py, Tools/test_live_lines.py, Tools/publish_live_lines.sh, .github/workflows/live-lines.yml] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "live-lines-${{ github.ref }}" }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs: { lines: "${{ steps.check.outputs.lines }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/test_live_lines.py
+      - id: check
+        run: |
+          PREVIOUS=()
+          if [ -n "$(git ls-remote --heads origin live-lines)" ]; then
+            git fetch -q --depth 1 origin live-lines
+            git show FETCH_HEAD:live-lines.json > "$RUNNER_TEMP/previous.json"
+            PREVIOUS=("$RUNNER_TEMP/previous.json")
+          fi
+          LINES_JSON=$(python3 Tools/live_lines.py "${PREVIOUS[@]}")
+          echo "$LINES_JSON"
+          echo "lines=$LINES_JSON" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - env: { LINES_JSON: "${{ needs.check.outputs.lines }}" }
+        run: |
+          printf '%s\n' "$LINES_JSON" > "$RUNNER_TEMP/live-lines.json"
+          bash Tools/publish_live_lines.sh "$RUNNER_TEMP/live-lines.json"

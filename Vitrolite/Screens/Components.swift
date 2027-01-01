@@ -156,12 +156,17 @@ struct ScheduledTimesView: View {
 struct ScheduledNote: View {
     /// False when the timetable has nothing for now either.
     let hasTimes: Bool
+    /// Set when the TTC still answers for this line, but always with the same times.
+    var stopped: TransitLine?
+    private var reason: String {
+        stopped.map { "The TTC's live times for Line \($0.rawValue) have stopped changing, so they would be wrong." } ?? "Live times are not answering."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Label(hasTimes ? "Scheduled, not live" : "No train times", systemImage: "calendar").font(.subheadline.weight(.bold))
-            Text(hasTimes ? "Live times are not answering. These come from the TTC timetable and leave out delays and closures."
-                 : "Live times are not answering, and the timetable in this app does not cover right now.")
+            Text(hasTimes ? "\(reason) These come from the TTC timetable and leave out delays and closures."
+                 : "\(reason) The timetable in this app does not cover right now.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -183,6 +188,8 @@ struct StationDepartures: View {
     @State private var state: SubwayState?
     @State private var departures: [String: [Int]?]?
     @State private var scheduled: [String: [Date]]?
+    /// Timetable times for lines whose live ones stopped changing. Kept in their own list, under their own note.
+    @State private var stopped: [TransitLine: [String: [Date]]] = [:]
     @State private var onBackup = false
 
     var body: some View {
@@ -196,19 +203,14 @@ struct StationDepartures: View {
                     if state.opening != nil { Text("First Trains").font(.headline).accessibilityAddTraits(.isHeader) }
                 }
                 if let scheduled, state?.opening == nil { ScheduledNote(hasTimes: !scheduled.isEmpty) }
-                ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
-                    SplitRow {
-                        LineBullet(pattern.line)
-                        Text("toward \(pattern.terminus)")
-                    } trailing: {
-                        if let scheduled {
-                            ScheduledTimesView(times: scheduled[pattern.id])
-                        } else {
-                            TimesView(minutes: departures[pattern.id] ?? nil)
-                        }
-                    }
+                rows(departures.keys, scheduled) { TimesView(minutes: departures[$0] ?? nil) }
+                if onBackup, scheduled == nil, !departures.isEmpty { BackupNote().foregroundStyle(.secondary) }
+                ForEach(TransitLine.allCases.filter { stopped[$0] != nil }) { line in
+                    let times = stopped[line] ?? [:]
+                    // While the subway is closed, the note above already says that every time is scheduled.
+                    if state?.opening == nil { ScheduledNote(hasTimes: !times.isEmpty, stopped: line) }
+                    rows(model.network.patterns(on: line).filter { $0.boardingIndex(station) != nil }.map(\.id), times) { _ in EmptyView() }
                 }
-                if onBackup, scheduled == nil { BackupNote().foregroundStyle(.secondary) }
             } else {
                 HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
             }
@@ -216,13 +218,35 @@ struct StationDepartures: View {
         .task(id: station) {
             await repeating(every: 20) {
                 let answer = await model.client.departures(at: station), backup = await model.client.showsBackupTimes
+                let lines = await model.client.stoppedLines()
                 guard !Task.isCancelled else { return }
-                departures = answer
-                onBackup = backup
+                func answers(where include: (TransitLine) -> Bool) -> [String: [Int]?] {
+                    answer.filter { id, _ in model.network.pattern(id).map { include($0.line) } ?? false }
+                }
                 let place = { (id: String) in model.network.pattern(id)?.boardingIndex(station).map { (pattern: id, index: $0) } }
-                let now = model.state(answer, place)
+                let working = answers { !lines.contains($0) }
+                // A stopped line says nothing about the others here. Where it is the only one, the timetable has to say if it is closed.
+                let now = model.state(working.isEmpty ? answer : working, place)
                 state = now
-                scheduled = model.scheduled(insteadOf: answer, now, place)
+                departures = working
+                onBackup = backup
+                scheduled = model.scheduled(insteadOf: working, now, place)
+                stopped = [:]
+                for line in lines {
+                    let silent = answers { $0 == line }
+                    if !silent.isEmpty { stopped[line] = model.scheduled(insteadOf: silent, now, place) }
+                }
+            }
+        }
+    }
+
+    private func rows<Live: View>(_ ids: some Collection<String>, _ scheduled: [String: [Date]]?, @ViewBuilder live: @escaping (String) -> Live) -> some View {
+        ForEach(model.network.patterns.filter { ids.contains($0.id) }) { pattern in
+            SplitRow {
+                LineBullet(pattern.line)
+                Text("toward \(pattern.terminus)")
+            } trailing: {
+                if let scheduled { ScheduledTimesView(times: scheduled[pattern.id]) } else { live(pattern.id) }
             }
         }
     }
