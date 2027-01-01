@@ -88,9 +88,9 @@ struct MapScreen: View {
         @Bindable var model = model
         return VStack(spacing: 12) {
             Menu {
-                Toggle("Trains", systemImage: "tram.fill.tunnel", isOn: $model.layers.trains)
-                Toggle("Streetcars", systemImage: "tram", isOn: $model.layers.streetcars)
-                Toggle("Buses", systemImage: "bus", isOn: $model.layers.buses)
+                Toggle("Trains", systemImage: VehicleKind.train.symbol, isOn: $model.layers.trains)
+                Toggle("Streetcars", systemImage: VehicleKind.streetcar.symbol, isOn: $model.layers.streetcars)
+                Toggle("Buses", systemImage: VehicleKind.bus.symbol, isOn: $model.layers.buses)
                 Toggle("Bike Share", systemImage: "bicycle", isOn: $model.layers.bikes)
             } label: { icon("square.3.layers.3d", "Map Layers") }
             Button { model.selection = nil; searching = true } label: { icon("magnifyingglass", "Find a Station") }

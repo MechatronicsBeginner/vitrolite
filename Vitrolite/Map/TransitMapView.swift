@@ -222,13 +222,15 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         }
         if layers.trains {
             let now = Date()
-            for train in content.trains { if let (place, style) = look(of: train, at: now) { put(train.selection, place, style, 800, "Line \(train.pattern.prefix(1)) train") } }
+            for train in content.trains { if let (place, style) = look(of: train, at: now, zoom) { put(train.selection, place, style, 800, "Line \(train.pattern.prefix(1)) train") } }
         }
         for vehicle in content.vehicles where (vehicle.isStreetcar ? layers.streetcars : layers.buses && zoom > 11) && visible(vehicle.coordinate) {
-            let style: MarkerStyle = zoom > 13
-                ? .vehicle(route: vehicle.route, streetcar: vehicle.isStreetcar, bearing: vehicle.bearing.map { Int($0 / 10) * 10 })
-                : .vehicleDot(streetcar: vehicle.isStreetcar)
-            put(.vehicle(vehicle.id), vehicle.coordinate, style, vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
+            let kind: VehicleKind = vehicle.isStreetcar ? .streetcar : .bus, fill = vehicle.isStreetcar ? Contrast.streetcar : Contrast.trim
+            let heading = vehicle.bearing.map { (Int(($0 / 10).rounded()) * 10 + 360) % 360 }, selected = content.selection == .vehicle(vehicle.id)
+            let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected)
+                ? .badge(kind, number: vehicle.route, fill: fill, ink: 0xFFFFFF, heading: heading, selected: selected)
+                : .arrowhead(kind, fill: fill, heading: heading)
+            put(.vehicle(vehicle.id), vehicle.coordinate, style, selected ? 850 : vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
         }
         if zoom > 14.8, layers.streetcars || layers.buses {
             for stop in content.stops where visible(stop.coordinate) {
@@ -246,13 +248,17 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         for id in gone.keys { markers[id] = nil }
     }
 
-    private func look(of train: Train, at now: Date) -> (Coordinate, MarkerStyle)? {
+    private func look(of train: Train, at now: Date, _ zoom: Double) -> (Coordinate, MarkerStyle)? {
         guard let pattern = content.network.pattern(train.pattern) else { return nil }
         let position = train.position(at: now)
         guard position <= pattern.length + 0.5 else { return nil }
         let place = content.network.place(pattern, at: position)
-        let degrees = (Int((place.heading * 180 / .pi / 5).rounded()) * 5 + 360) % 360
-        return (place.coordinate, .train(line: pattern.line, palette: content.palette, heading: degrees, selected: content.selection == train.selection))
+        let degrees = (Int((place.heading * 180 / .pi / 5).rounded()) * 5 + 360) % 360, fill = content.palette.fillHex(pattern.line)
+        let selected = content.selection == train.selection
+        let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected)
+            ? .badge(.train, number: pattern.line.rawValue, fill: fill, ink: content.palette.textHex(pattern.line), heading: degrees, selected: selected)
+            : .arrowhead(.train, fill: fill, heading: degrees)
+        return (place.coordinate, style)
     }
 
     private func restyle(_ marker: TransitAnnotation, _ style: MarkerStyle) {
@@ -277,10 +283,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         guard let map, map.window != nil else { return }
         obeyCommand()
         guard content.layers.trains else { return }
-        let now = Date()
+        let now = Date(), zoom = zoom
         for train in content.trains {
             guard let marker = markers[train.selection.id] else { continue }
-            guard let (place, style) = look(of: train, at: now) else {
+            guard let (place, style) = look(of: train, at: now, zoom) else {
                 map.removeAnnotation(marker)
                 markers[train.selection.id] = nil
                 continue

@@ -1,6 +1,7 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
+# Use [shots=vehicles] instead to take only the pictures with that word in their name, in a few minutes.
 # Add [live] to ask the TTC's arrivals feed, once, which stop IDs it uses.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
@@ -40,8 +41,9 @@ jobs:
       - name: Check the data files are inside
         run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f surface.json && test -f timetable.json && test -f trips.json
       - name: Photograph every tab
-        if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
+        if: inputs.shots || contains(github.event.head_commit.message, '[shots')
         continue-on-error: true
+        env: { MESSAGE: "${{ github.event.head_commit.message }}" }
         run: |
           APP=io.github.mechatronicsbeginner.vitrolite
           xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Debug -sdk iphonesimulator \
@@ -50,7 +52,9 @@ jobs:
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           mkdir -p screens
+          ONLY=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[shots=\([a-z-]*\)\].*/\1/p' | head -1)
           photo() { # file name, seconds to wait, launch arguments
+            case "$1" in *"$ONLY"*) ;; *) return 0 ;; esac
             local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$PHONE" $APP || true
             xcrun simctl launch "$PHONE" $APP "$@"
@@ -63,6 +67,9 @@ jobs:
             [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
             [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large
             for tab in map arrivals plan explore saved; do photo "$look-$tab" 12 -tab $tab; done
+            # Saved settings are JSON data. This one turns on trains, streetcars and buses.
+            photo "$look-vehicles-near" 15 -tab map -around Spadina -metres 700 -layers '<7b22747261696e73223a747275652c2273747265657463617273223a747275652c226275736573223a747275652c2262696b6573223a66616c73657d>'
+            photo "$look-vehicles-downtown" 15 -tab map -layers '<7b22747261696e73223a747275652c2273747265657463617273223a747275652c226275736573223a747275652c2262696b6573223a66616c73657d>'
             photo "$look-station" 12 -tab map -station Union
             photo "$look-scheduled-station" 12 -tab map -station Spadina -scheduledAt 2027-01-04T08:30:00-05:00
             photo "$look-scheduled-line" 12 -tab arrivals -scheduledAt 2027-01-04T08:30:00-05:00
