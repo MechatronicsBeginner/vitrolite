@@ -70,6 +70,9 @@ final class AppModel {
     private(set) var subway: SubwayState?
     /// Subway times are coming from the TTC's second feed, which has gaps.
     private(set) var onBackup = false
+    /// Lines with no live trains or times, because the TTC's stopped changing.
+    private(set) var stoppedLines: Set<TransitLine> = []
+    var hidesStoppedNotice = false
     private var trainsAsked: [String: Date] = [:]
 
     // Navigation
@@ -107,13 +110,15 @@ final class AppModel {
         self.surface = surface
         self.timetable = timetable
         self.timetables = timetables
+        let lines = LineCheck(file: LineCheck.standardFile)
         #if DEBUG
         // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
         // "-closedAt 2027-01-05T03:00:00-05:00" photographs a closed subway: the TTC answers, and has no trains.
+        // "-timetableAt" moves only the timetable to that moment, and leaves live times alone.
         func date(_ key: String) -> Date? { UserDefaults.standard.string(forKey: key).flatMap { ISO8601DateFormatter().date(from: $0) } }
-        let closedAt = date("closedAt")
-        pretendNow = date("scheduledAt") ?? closedAt
-        client = pretendNow == nil ? TransitClient(network: network, stops: stops) : TransitClient(network: network, stops: stops) { url in
+        let closedAt = date("closedAt"), pretendFeeds = date("scheduledAt") ?? closedAt
+        pretendNow = pretendFeeds ?? date("timetableAt")
+        client = pretendFeeds == nil ? TransitClient(network: network, stops: stops, lines: lines) : TransitClient(network: network, stops: stops, lines: lines) { url in
             if closedAt != nil, url.host == "ntas.ttc.ca" {
                 return try JSONEncoder().encode(url.lastPathComponent.split(separator: "|").map { ["stopCode": String($0), "nextTrains": ""] })
             }
@@ -121,7 +126,7 @@ final class AppModel {
             return try await TransitClient.live(url)
         }
         #else
-        client = TransitClient(network: network, stops: stops)
+        client = TransitClient(network: network, stops: stops, lines: lines)
         #endif
         planner = TripPlanner(network: network)
         func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
@@ -199,16 +204,21 @@ final class AppModel {
         await attempt(.trains) {
             let positions = try await client.trainPositions(on: due)
             onBackup = await client.showsBackupTimes
+            stoppedLines = await client.stoppedLines()
             let now = Date()
             for pattern in due {
+                // Left out because its times stopped changing: remove its trains at once, without coasting.
+                guard !stoppedLines.contains(pattern.line) else { trackers[pattern.id] = nil; continue }
                 trackers[pattern.id, default: TrainTracker()].update(pattern: pattern, measured: positions[pattern.id] ?? [], now: now)
             }
             trainsLoaded = trainsAsked.count == network.patterns.count
         }
-        // The backup's gaps are no proof that the subway is closed.
-        let live: [[Int]?] = problems[.trains] != nil ? [nil] : !allTrains.isEmpty ? [[0]] : onBackup ? [nil] : [[]]
+        // A stopped line says nothing either way, and the backup's gaps are no proof that the subway is closed.
+        let working = network.patterns.filter { !stoppedLines.contains($0.line) }, watched = working.isEmpty ? network.patterns : working
+        let silent = problems[.trains] != nil || working.isEmpty || onBackup && allTrains.isEmpty
+        let live: [[Int]?] = problems[.trains] == nil && !allTrains.isEmpty ? [[0]] : silent ? [nil] : [[]]
         subway = !trainsLoaded && problems[.trains] == nil ? nil
-            : SubwayState(live: live, hours: live == [[0]] ? nil : timetable?.hours(network.patterns.map { ($0.id, nil) }, at: now))
+            : SubwayState(live: live, hours: live == [[0]] ? nil : timetable?.hours(watched.map { ($0.id, nil) }, at: now))
     }
 
     private func loadVehicles() async {

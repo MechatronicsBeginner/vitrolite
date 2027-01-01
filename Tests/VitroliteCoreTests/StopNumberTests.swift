@@ -27,7 +27,7 @@ final class StopNumberTests: XCTestCase {
 
     private func client(_ trips: [SurfaceTrip]) -> TransitClient {
         let data = Self.feed(trips)
-        return TransitClient(network: CoreTests.network, stops: Self.stops) { _ in data }
+        return TransitClient(network: CoreTests.network, stops: Self.stops, lines: .allLive) { _ in data }
     }
 
     static func feed(_ trips: [SurfaceTrip]) -> Data {
@@ -121,7 +121,7 @@ final class StopNumberTests: XCTestCase {
     }
 
     func testStopPagesUseANewListWithoutARestart() async throws {
-        let data = Self.feed(try trips(.new)), client = TransitClient(network: CoreTests.network, stops: []) { _ in data }, stop = Self.stops[0]
+        let data = Self.feed(try trips(.new)), client = TransitClient(network: CoreTests.network, stops: [], lines: .allLive) { _ in data }, stop = Self.stops[0]
         do { _ = try await client.arrivals(at: stop, now: now); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
         await client.use(Self.stops)
         _ = try await client.arrivals(at: stop, now: now)

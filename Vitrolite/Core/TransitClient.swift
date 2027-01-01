@@ -103,18 +103,21 @@ final class TransitClient: Sendable {
     private let cooldown: Cooldown
     private let status: SubwaySourceStatus
     private let backup: SubwayBackup
+    private let lines: LineCheck
 
     /// - Parameters:
     ///   - stops: bus and streetcar stops. Without them there are no arrivals.
+    ///   - lines: knows which lines have live times that stopped changing.
     ///   - cooldown: seconds to wait after the TTC refuses a request.
     ///   - rest: seconds to go straight to the backup after the usual subway source fails.
     ///   - retry: seconds between tries when the backup answers with no trains.
-    init(network: TransitNetwork, stops: [Stop], cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
+    init(network: TransitNetwork, stops: [Stop], lines: LineCheck, cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
          fetch: @escaping Fetch = TransitClient.live) {
         self.cooldown = Cooldown(length: cooldown)
         status = SubwaySourceStatus(rest: rest)
         backup = SubwayBackup(pause: retry) { try await fetch(Self.feedAddress("trips/subway")) }
         self.network = network
+        self.lines = lines
         stopBook = StopBook(stops)
         self.fetch = fetch
     }
@@ -136,6 +139,13 @@ final class TransitClient: Sendable {
 
     /// True while some of the times on screen may have come from the backup, which has gaps.
     var showsBackupTimes: Bool { get async { await status.showsBackup } }
+
+    /// Lines whose live times stopped changing. Their trains and times are never shown, whichever source they come from.
+    func stoppedLines() async -> Set<TransitLine> {
+        await lines.stopped { [fetch] in
+            try await fetch(URL(string: "https://raw.githubusercontent.com/MechatronicsBeginner/vitrolite/live-lines/live-lines.json")!)
+        }
+    }
 
     /// Minutes to the next trains by platform, from the first live source that answers. To add a source, try it here.
     /// It must leave out a platform it knows nothing about: an empty list means "no trains".
@@ -189,9 +199,10 @@ final class TransitClient: Sendable {
         return rows
     }
 
-    /// Estimated train positions, by pattern ID, for the directions asked about.
+    /// Estimated train positions, by pattern ID, for the directions asked about. Lines whose times stopped changing are left out.
     func trainPositions(on patterns: [Pattern]) async throws -> [String: [Double]] {
-        let jobs = patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
+        let stopped = await stoppedLines()
+        let jobs = patterns.filter { !stopped.contains($0.line) }.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
         let answers = await ask(jobs)
         // With most platforms silent, trains would vanish from the map as if they were not running.
         let failures = answers.compactMap(\.failure)
@@ -204,9 +215,11 @@ final class TransitClient: Sendable {
     private struct Answer: Sendable { let pattern: Pattern, index: Int, next: [Int]?, failure: (any Error)? }
 
     private func ask(_ jobs: [(Pattern, Int)]) async -> [Answer] {
-        let found = await platforms.values(jobs.map { $0.platforms[$1] }) { [self] in try await load(platforms: $0) }
+        let stopped = await stoppedLines()
+        let found = await platforms.values(jobs.filter { !stopped.contains($0.0.line) }.map { $0.platforms[$1] }) { [self] in try await load(platforms: $0) }
         return jobs.map { pattern, index in
-            switch found[pattern.platforms[index]] {
+            if stopped.contains(pattern.line) { return Answer(pattern: pattern, index: index, next: nil, failure: TransitError.noAnswer) }
+            return switch found[pattern.platforms[index]] {
             case .success(let next)?: Answer(pattern: pattern, index: index, next: next, failure: nil)
             case .failure(let error)?: Answer(pattern: pattern, index: index, next: nil, failure: error)
             case nil: Answer(pattern: pattern, index: index, next: nil, failure: TransitError.noAnswer)

@@ -18,13 +18,14 @@
 | Core/StopNumbers.swift (63) | which of the TTC's two sets of stop IDs the arrivals feed uses |
 | Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
-| Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/TransitClient.swift (298) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
+| Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/refresh.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
-| Core/Surface.swift (105) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
-| Core/TripTable.swift (150) | every scheduled trip, for planning; not used on screen yet |
+| Core/Surface.swift (90) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
+| Core/TripTable.swift (127) | every scheduled trip, for planning; not used on screen yet |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
@@ -59,8 +60,9 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Check `[shots]` in light, dark and large before calling a screen done.
 
 ## Traps already hit
-- Phones download from the `timetable-data` branch. Never delete or rename it, or change a file's format there: publish a new name.
+- Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them, or change a file's format there: publish a new name.
 - Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
+- A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.
