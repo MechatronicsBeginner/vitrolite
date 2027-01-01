@@ -104,6 +104,7 @@ final class TransitClient: Sendable {
     private let status: SubwaySourceStatus
     private let backup: SubwayBackup
     private let lines: LineCheck
+    private let lineOf: [String: TransitLine]
 
     /// - Parameters:
     ///   - stops: bus and streetcar stops. Without them there are no arrivals.
@@ -118,6 +119,7 @@ final class TransitClient: Sendable {
         backup = SubwayBackup(pause: retry) { try await fetch(Self.feedAddress("trips/subway")) }
         self.network = network
         self.lines = lines
+        lineOf = Dictionary(network.patterns.flatMap { p in p.platforms.map { ($0, p.line) } }, uniquingKeysWith: { a, _ in a })
         stopBook = StopBook(stops)
         self.fetch = fetch
     }
@@ -179,6 +181,9 @@ final class TransitClient: Sendable {
         }
         let rows = try JSONDecoder().decode([Entry].self, from: data)
         if rows.isEmpty { throw TransitError.noAnswer }
+        var said: [TransitLine: [String: String]] = [:]
+        for row in rows { if let line = lineOf[row.stopCode] { said[line, default: [:]][row.stopCode] = row.nextTrains ?? "" } }
+        await lines.saw(said)
         return Dictionary(rows.map { ($0.stopCode, $0.nextTrains.map(TrainEstimator.parse) ?? []) }, uniquingKeysWith: { a, _ in a })
     }
 
@@ -201,9 +206,8 @@ final class TransitClient: Sendable {
 
     /// Estimated train positions, by pattern ID, for the directions asked about. Lines whose times stopped changing are left out.
     func trainPositions(on patterns: [Pattern]) async throws -> [String: [Double]] {
-        let stopped = await stoppedLines()
-        let jobs = patterns.filter { !stopped.contains($0.line) }.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
-        let answers = await ask(jobs)
+        let all = await ask(patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } })
+        let stopped = await stoppedLines(), answers = all.filter { !stopped.contains($0.pattern.line) }
         // With most platforms silent, trains would vanish from the map as if they were not running.
         let failures = answers.compactMap(\.failure)
         guard failures.count * 2 <= answers.count else { throw failures.first { $0 is TransitError } ?? TransitError.noAnswer }
@@ -215,8 +219,9 @@ final class TransitClient: Sendable {
     private struct Answer: Sendable { let pattern: Pattern, index: Int, next: [Int]?, failure: (any Error)? }
 
     private func ask(_ jobs: [(Pattern, Int)]) async -> [Answer] {
+        // Stopped lines are asked about too, because that is how the phone sees them move again.
+        let found = await platforms.values(jobs.map { $0.platforms[$1] }) { [self] in try await load(platforms: $0) }
         let stopped = await stoppedLines()
-        let found = await platforms.values(jobs.filter { !stopped.contains($0.0.line) }.map { $0.platforms[$1] }) { [self] in try await load(platforms: $0) }
         return jobs.map { pattern, index in
             if stopped.contains(pattern.line) { return Answer(pattern: pattern, index: index, next: nil, failure: TransitError.noAnswer) }
             return switch found[pattern.platforms[index]] {

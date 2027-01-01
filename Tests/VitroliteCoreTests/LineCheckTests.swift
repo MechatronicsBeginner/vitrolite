@@ -43,7 +43,7 @@ final class LineCheckTests: XCTestCase {
         let alone = try await client.trainPositions(on: network.patterns(on: .six))
         XCTAssertEqual(alone, [:], "a stopped line is not a failing feed")
         let (platforms, checks) = await (asked.platforms, asked.checks)
-        XCTAssertTrue(platforms.isDisjoint(with: network.patterns(on: .six).flatMap(\.platforms)))
+        XCTAssertFalse(platforms.isDisjoint(with: network.patterns(on: .six).flatMap(\.platforms)), "still watched, to see it move again")
         XCTAssertEqual(checks, 1)
     }
 
