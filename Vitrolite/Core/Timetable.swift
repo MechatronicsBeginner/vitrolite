@@ -40,30 +40,54 @@ struct Timetable: Decodable, Sendable {
 
     /// The next departures from one station of a pattern, soonest first. Nil when the timetable does not say.
     func departures(_ pattern: String, at index: Int, after now: Date, limit: Int = 3) -> [Date]? {
+        let days = days(pattern, around: now) { run in run.indices.contains(index) ? [run[index]].compactMap { $0 } : [] }
+        // Without yesterday's timetable, last night's trains would be missing and the morning's would look like the next ones.
+        if days[-1] == nil, Self.calendar.component(.hour, from: now) < 4 { return nil }
+        if days[0] == nil, days[-1]?.contains(where: { $0 >= now }) != true { return nil }
+        let found = days.values.joined().filter { $0 >= now }
+        return found.isEmpty ? nil : Array(found.sorted().prefix(limit))
+    }
+
+    enum Hours: Equatable, Sendable { case open, closed(until: Date) }
+
+    /// Whether trains run now by the timetable: closed when every place is between two trains more than 90 minutes apart.
+    /// A nil index means anywhere on the pattern. Nil when the timetable does not say.
+    func hours(_ places: [(pattern: String, index: Int?)], at now: Date) -> Hours? {
+        var opening: Date?
+        for place in places {
+            let days = days(place.pattern, around: now) { run in
+                if let i = place.index { return run.indices.contains(i) ? [run[i]].compactMap { $0 } : [] }
+                let rides = run.compactMap { $0 }
+                return [rides.first, rides.last].compactMap { $0 }
+            }
+            let times = days.values.joined(), last = times.filter { $0 < now }.max()
+            guard days[0] != nil, last != nil || days[-1] != nil, let next = times.filter({ $0 >= now }).min() else { return nil }
+            if let last, next.timeIntervalSince(last) <= 90 * 60 { return .open }
+            opening = min(opening ?? next, next)
+        }
+        return opening.map { .closed(until: $0) }
+    }
+
+    /// Every departure yesterday (-1), today (0) and tomorrow (1). A day the timetable does not cover is left out.
+    /// `rides` picks, from the seconds to each station of a trip, the ones that matter.
+    private func days(_ pattern: String, around now: Date, rides: ([Int?]) -> [Int]) -> [Int: [Date]] {
         let calendar = Self.calendar
-        var found: [Date] = []
+        var days: [Int: [Date]] = [:]
         for offset in -1...1 {
             // Trains after midnight belong to the day before, so yesterday counts too. Timetable times are counted from
             // 12 hours before noon, which is not midnight on the two days a year when the clocks change.
             let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: calendar.date(byAdding: .day, value: offset, to: now)!)!
             let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: noon)
             let date = String(format: "%04d%02d%02d", parts.year!, parts.month!, parts.day!)
-            guard let period = periods.last(where: { $0.from <= date && date <= $0.to }), let board = period.patterns[pattern] else {
-                // Without yesterday's timetable, last night's trains would be missing and the morning's would look like the next ones.
-                if offset == -1, calendar.component(.hour, from: now) < 4 { return nil }
-                if offset == 0, found.isEmpty { return nil }
-                continue
-            }
-            let start = noon.addingTimeInterval(-12 * 3600)
+            guard let period = periods.last(where: { $0.from <= date && date <= $0.to }), let board = period.patterns[pattern] else { continue }
+            let start = noon.addingTimeInterval(-12 * 3600), picked = board.runs.map(rides)
+            days[offset] = []
             for (name, trips) in board.trips where period.services[name]?.runs(on: date, weekday: (parts.weekday! + 5) % 7) == true {
                 for i in stride(from: 0, to: trips.count - 1, by: 2) {
-                    let run = board.runs[trips[i + 1]]
-                    guard run.indices.contains(index), let ride = run[index] else { continue }
-                    let time = start.addingTimeInterval(Double(trips[i] + ride))
-                    if time >= now { found.append(time) }
+                    for ride in picked[trips[i + 1]] { days[offset]!.append(start.addingTimeInterval(Double(trips[i] + ride))) }
                 }
             }
         }
-        return found.isEmpty ? nil : Array(found.sorted().prefix(limit))
+        return days
     }
 }

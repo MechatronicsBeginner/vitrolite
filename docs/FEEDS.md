@@ -64,6 +64,9 @@ old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none
 rebuilds it from the City's zip. `network.json` patterns are keyed `line:direction` with
 `stops` (platforms), `names` and `t` (minutes from the start).
 
+`night.json` rows are `[route, direction, [pole numbers]]` for the 35 Blue Night routes, made by `Tools/night.py` from the City's
+zip. The direction is the first word of the trip's sign, because many trips turn back before the end of the route.
+
 `timetable.json` is made by `Tools/timetable.py` from the City's zip: subway and LRT only, 81 KB. `periods` holds one or two
 published timetables; the City posts the next one days before it starts, so the running one is kept until it ends.
 `patterns[id].runs` are seconds from the start of a trip to each boarding station, `null` where it does not stop.

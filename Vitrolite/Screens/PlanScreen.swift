@@ -8,6 +8,8 @@ struct PlanScreen: View {
     @Environment(AppModel.self) private var model
     @State private var options: [Option] = []
     @State private var message: String?
+    /// Set when the plan stops because no trains are running.
+    @State private var closed: SubwayState?
     @State private var avoided: [ServiceAlert] = []
     @State private var leaving = Date()
     @State private var attempt = 0
@@ -26,6 +28,14 @@ struct PlanScreen: View {
                 Text("Subway and LRT only. Buses and streetcars are on the map, but not in trip plans yet.")
             }
             if let message { Section { Text(message) } }
+            if let closed {
+                Section {
+                    SubwayNote(state: closed)
+                    if closed.offersNightBuses, let here = model.network.stations[model.origin] {
+                        NightBuses(near: here, onlyLive: closed.opening == nil)
+                    }
+                }
+            }
             if model.stepFreeOnly, let problem = model.elevatorProblem {
                 Section { Label(problem, systemImage: "exclamationmark.triangle") }
             }
@@ -114,6 +124,7 @@ struct PlanScreen: View {
         options = []
         avoided = []
         message = nil
+        closed = nil
         guard from != to else { message = "Pick two different stations."; return }
         if stepFree {
             let blocked = [from, to].filter { model.network.stepFree($0) != .yes }
@@ -127,11 +138,18 @@ struct PlanScreen: View {
         if stepFree { await model.refreshAlerts() }
         let answers = await departures
         guard !Task.isCancelled else { return }
+        let state = model.state(answers) { id in model.network.pattern(id)?.boardingIndex(from).map { (pattern: id, index: $0) } }
+        if state.opening != nil {
+            closed = state
+            message = nil
+            return
+        }
         var waits: [String: Double]?, averaged: Set<String> = []
         if answers.values.contains(where: { $0 != nil }) {
             (waits, averaged) = model.planner.firstWaits(answers)
             guard waits?.isEmpty == false else {
-                message = "No trains are predicted at \(from) right now. Service may have ended, or the station may be closed. Night buses follow many of the same streets."
+                message = state == .running ? "No trains are predicted at \(from) right now." : nil
+                closed = state
                 return
             }
         }
