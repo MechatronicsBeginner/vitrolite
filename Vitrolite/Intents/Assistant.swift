@@ -72,31 +72,39 @@ struct TransitData: Sendable {
     }
 
     enum Plan: Sendable {
-        case found(Journey, notes: [String])
+        /// - Parameter late: said first, when the trip misses the time that was asked for.
+        case found(Journey, late: String?, notes: [String])
         case none(String)
     }
 
-    /// The fastest trip that leaves now or later. Siri gets one, and the app shows them all.
-    func plan(from: TripEnd, to: TripEnd, leaving: Date?, stepFree: Bool) async -> Plan {
+    /// The fastest trip that leaves now or later, or the last one to leave that arrives by a deadline. Siri gets one, and the app shows them all.
+    func plan(from: TripEnd, to: TripEnd, leaving: Date?, arriveBy deadline: Date? = nil, stepFree: Bool) async -> Plan {
         guard [from, to].allSatisfy({ $0.coordinate.map(AppModel.isInToronto) ?? false }) else { return .none("That is outside the Toronto area.") }
         guard from != to else { return .none("You are already there.") }
-        let now = Date(), start = max(leaving ?? now, now), isNow = start.timeIntervalSince(now) < 60
+        let now = Date(), start = max(leaving ?? now, now), soon = deadline.map { $0.timeIntervalSince(start) <= Double(TripSearch.span) } ?? true
+        let isNow = start.timeIntervalSince(now) < 60 && soon
+        if let deadline, deadline <= start { return .none(deadline <= now ? "\(Clock.text(deadline)) has already passed." : "The time to arrive has to be after the time to leave.") }
         // Both are worth waiting for, but not one after the other.
         async let alerts = stepFree ? self.alerts() : []
         async let live = isNow ? within(Self.patience) { [client] in await client.liveTimes(around: from) } : nil
         let (listed, times) = await (alerts, live)
         let outages = network.elevatorOutages(in: listed ?? [])
-        switch await journeys.plan(from: from, to: to, stops: stops, at: start, stepFree: stepFree, outages: Set(outages.keys), live: times) {
+        switch await journeys.plan(from: from, to: to, stops: stops, at: start, arriveBy: deadline, stepFree: stepFree, outages: Set(outages.keys), live: times) {
         case .found(let options, let avoided):
-            guard let best = options.min(by: { $0.journey.arrives < $1.journey.arrives })?.journey else {
-                return .none(avoided.isEmpty ? "No \(stepFree ? "step-free " : "")trip to \(to.name) was found in the next 6 hours."
+            guard let best = JourneyPlanner.best(options, arriveBy: deadline) else {
+                let nothing = Spoken.noTrip(to: to.name, by: deadline, stepFree: stepFree)
+                // Too late is still worth knowing: the soonest trip, after saying that it misses the deadline.
+                if deadline != nil, soon, case .found(let next, _, let notes) = await plan(from: from, to: to, leaving: leaving, stepFree: stepFree) {
+                    return .found(next, late: nothing + " This is the soonest.", notes: notes)
+                }
+                return .none(avoided.isEmpty ? nothing
                     : "There is no step-free trip to \(to.name) then. The TTC reports an elevator problem at \(avoided.formatted()).")
             }
             var notes: [String] = []
             if stepFree, listed == nil { notes.append("Elevator outages could not be checked.") }
             if !avoided.isEmpty { notes.append("This avoids an elevator problem at \(avoided.formatted()).") }
             if best.rides.contains(where: \.branchUnclear) { notes.append("Check the sign on the first vehicle, because the live time does not say which branch it is.") }
-            return .found(best, notes: notes)
+            return .found(best, late: nil, notes: notes)
         case .notCovered(let starts):
             return .none(starts.map { "The timetable in the app starts on \(Clock.day($0)), so trips can be planned from then." } ?? "The timetable in the app does not cover that day.")
         case .unreadable: return .none("The timetable in the app could not be read.")
