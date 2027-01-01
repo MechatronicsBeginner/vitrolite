@@ -33,6 +33,8 @@
 | Core/Surface.swift (90) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
 | Core/TripTable.swift (127) | every scheduled trip, for planning |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
+| Core/Clock.swift (22) | clock times in Toronto |
+| Core/StationBoard.swift (183) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
 | App/AppModel.swift (476) | all app state, polling, saved settings, navigation |
@@ -43,12 +45,16 @@
 | Screens/EndPicker.swift (113), App/PlaceSearch.swift (56) | choosing where a trip starts or ends; address search by Apple Maps |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
+| Widget/BoardView.swift (208) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
+| VitroliteWidget/VitroliteWidget.swift (121) | the widget extension: settings, timeline, sizes |
 | Tests/…/CoreTests.swift (364) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tests/…/TripSearchTests.swift | the search against brute force; after changing it, run the 500 trips named there |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
+`Vitrolite/Core` joins the widget automatically too. Any other app file the widget needs is listed once in project.pbxproj, under
+"App files the widget also uses", and in `Tools/check.sh`.
 `Config/Info.plist` holds only what build settings cannot: background modes and task names. Xcode merges the rest in.
 
 ## Conventions
@@ -75,6 +81,10 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them, or change a file's format there: publish a new name.
 - Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
+- In the widget's settings types, one property per line: Apple's intents tool fails on `let a: A, b: B`, and only on a Mac.
+- The widget cannot see the app's saved settings or files. That would take an App Group, which is one more thing to register.
+- On a simulator's Home Screen the widget stays grey unless the app is signed: build with `CODE_SIGN_IDENTITY=-`, not
+  `CODE_SIGNING_ALLOWED=NO`. Unsigned, iOS cannot hand the widget its settings. `-widgets YES` works either way.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.

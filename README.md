@@ -22,9 +22,8 @@ been compared against real trains.
 
 | Next up (planned, not built) | |
 | --- | --- |
-| Check the train estimator against reality | Home Screen widget |
-| Ride-along with "get off next stop" | Fares |
-| GO Transit and UP Express | |
+| Check the train estimator against reality | Fares |
+| Ride-along with "get off next stop" | GO Transit and UP Express |
 
 Details and what counts as done: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -34,7 +33,8 @@ The app reaches the phone through Apple's TestFlight. Setup happens once, all of
 
 1. **Join** the [Apple Developer Program](https://developer.apple.com/programs/enroll/): 99 USD a year, age of majority,
    Apple Account with two-factor authentication.
-2. **Register the app.** At developer.apple.com, Identifiers, add the App ID `io.github.mechatronicsbeginner.vitrolite`.
+2. **Register the app.** At developer.apple.com, Identifiers, add the App ID `io.github.mechatronicsbeginner.vitrolite`, and a
+   second one for the widget, `io.github.mechatronicsbeginner.vitrolite.widget`. Neither needs any capability ticked.
    In App Store Connect, Apps, add a new iOS app with that ID. Its name there must be unique on the App Store.
 3. **Make a key.** In App Store Connect, Users and Access, Integrations, click Request Access. Apple reviews the request,
    so do this early. Once approved, generate a team key with the Admin role; lower roles have been refused when signing
