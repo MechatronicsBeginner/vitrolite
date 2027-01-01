@@ -5,6 +5,7 @@
 - `Tools/check.sh types` is types only, about 4 seconds. Use it after each edit.
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
   Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
+- City files: put `[data]` in the message of a push that changes one of their Tools scripts, and GitHub rebuilds and commits them to your branch.
 - `REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording` scores the train positions. Recordings come from the Record trains workflow.
 - TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
 
@@ -20,8 +21,10 @@
 | Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/Places.swift (61) | Explore entries |
-| Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
+| Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/refresh.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
+| Core/Surface.swift (105) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
+| Core/TripTable.swift (150) | every scheduled trip, for planning; not used on screen yet |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
@@ -56,7 +59,8 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Check `[shots]` in light, dark and large before calling a screen done.
 
 ## Traps already hit
-- Phones download from the `timetable-data` branch. Never delete or rename it.
+- Phones download from the `timetable-data` branch. Never delete or rename it, or change a file's format there: publish a new name.
+- Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.
@@ -65,4 +69,4 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Step-free trips may ride through a station without elevators. Only boarding, leaving and changing need them.
 - An accessibility alert's platform IDs can include the wrong station. Use `network.stations(for:)`, never the title text.
 - A stop's `id` is its pole number, not the feed's ID. Use `feedID(_:)` with the set `StopNumbers` found, or another stop's times appear.
-- Resources/stops.json is 640 KB. Query it with a one-line script; do not read it.
+- Resources/surface.json is 720 KB and trips.json 2.4 MB. Query them with a one-line script; do not read them.

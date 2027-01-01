@@ -9,7 +9,7 @@ struct TripTable: CityFile {
         /// What the front of the vehicle says, such as "East - 504B King towards Broadview Station".
         let sign: String
         /// Whether the TTC marks these trips as wheelchair accessible. On 1 January 2027 it marked every streetcar trip as not
-        /// accessible, though its streetcars have ramps, so do not rely on this alone.
+        /// accessible, which looks like a mistake in the data, so do not rely on this alone.
         let accessible: Bool
         /// In order, as positions in `Period.stops`. A stop can come twice, on a route that loops.
         let stops: [Int]
