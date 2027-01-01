@@ -9,6 +9,10 @@ extension UIColor {
     static let streetcar = UIColor(hex: Contrast.streetcar)
     static let trim = UIColor(hex: Contrast.trim)
     static let bus = UIColor(hex: Contrast.bus)
+    static let live = adaptive(Contrast.live), warning = adaptive(Contrast.warning)
+    private static func adaptive(_ pair: (light: UInt32, dark: UInt32)) -> UIColor {
+        UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? pair.dark : pair.light) }
+    }
     /// Edges of lines and trains: near-black would vanish on a dark background.
     static func outline(dark: Bool) -> UIColor { dark ? UIColor(hex: 0xE8E2E3) : .trim }
 }

@@ -30,6 +30,9 @@ enum Contrast {
     /// Buses in trip plans, with white numbers.
     static let bus: UInt32 = 0x1F5FD0
 
+    /// Words that say a time is live, and warnings, each for light and for dark backgrounds. An icon and a word always say the same thing.
+    static let live: (light: UInt32, dark: UInt32) = (0x17702F, 0x4ADE80), warning: (light: UInt32, dark: UInt32) = (0x934600, 0xFFB340)
+
     /// WCAG contrast ratio, 1 to 21. Apple asks for 4.5 for text up to 17 points, and 3 for larger or bold text.
     static func ratio(_ a: UInt32, _ b: UInt32) -> Double {
         func light(_ hex: UInt32) -> Double {
