@@ -16,7 +16,9 @@ DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 
 def download():
     with urllib.request.urlopen(API, timeout=60) as r:
-        found = [x for x in json.load(r)["result"]["resources"] if x["format"].upper() == "ZIP"]
+        package = json.load(r)["result"]
+    print("licence:", package.get("license_id"), "|", package.get("license_title"))
+    found = [x for x in package["resources"] if x["format"].upper() == "ZIP"]
     for x in found:
         print("offered:", x["name"], x.get("last_modified"), x["url"])
     newest = max(found, key=lambda x: x.get("last_modified") or x["created"])
