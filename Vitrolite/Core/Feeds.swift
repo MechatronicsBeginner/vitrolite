@@ -38,6 +38,8 @@ struct Arrival: Hashable, Sendable {
 struct ServiceAlert: Identifiable, Hashable, Sendable {
     var id: String
     var routes: [String]
+    /// Platform or stop IDs.
+    var stops: [String] = []
     var effect: String
     var title: String
     var detail: String
@@ -129,6 +131,7 @@ enum GTFSRealtime {
                     periods.append((start, end))
                 case 5: try value.message?.forEach { f, v in
                     if f == 2, !alert.routes.contains(v.string) { alert.routes.append(v.string) }
+                    if f == 5, !alert.stops.contains(v.string) { alert.stops.append(v.string) }
                 }
                 case 7: alert.effect = effects[value.int] ?? "Notice"
                 case 10: alert.title = try translation(value)
@@ -145,7 +148,10 @@ enum GTFSRealtime {
     // MARK: Pieces
 
     private static func entities(_ data: Data, field wanted: Int, _ each: (ProtobufMessage, String) throws -> Void) throws {
+        // Every real feed has a header. An empty answer must not pass for "no alerts".
+        var hasHeader = false
         try ProtobufMessage(data).forEach { field, value in
+            if field == 1 { hasHeader = true }
             guard field == 2, let entity = value.message else { return }
             var id = "", found: ProtobufMessage?
             try entity.forEach { f, v in
@@ -154,6 +160,7 @@ enum GTFSRealtime {
             }
             if let found { try each(found, id) }
         }
+        guard hasHeader else { throw ProtobufError.truncated }
     }
 
     private static func trip(_ value: ProtobufMessage.Value) throws -> (id: String, route: String) {

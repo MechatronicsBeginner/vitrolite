@@ -27,7 +27,7 @@ struct SavedScreen: View {
             Section {
                 Button("Find a Bus or Streetcar Stop", systemImage: "magnifyingglass") { findingStop = true }
                 NavigationLink { AlertsScreen() } label: {
-                    LabeledContent { Text("\(model.alerts.filter(\.isRail).count)") } label: { Label("Service Alerts", systemImage: "exclamationmark.triangle") }
+                    LabeledContent { Text("\(model.alerts.filter { $0.isRail || $0.isElevatorOutage }.count)") } label: { Label("Service Alerts", systemImage: "exclamationmark.triangle") }
                 }
             }
         }
@@ -114,9 +114,9 @@ struct AlertsScreen: View {
     @State private var everything = false
 
     var body: some View {
-        let alerts = everything ? model.alerts : model.alerts.filter(\.isRail)
+        let alerts = everything ? model.alerts : model.alerts.filter { $0.isRail || $0.isElevatorOutage }
         List {
-            Toggle("Include Bus Routes and Elevators", isOn: $everything)
+            Toggle("Include Bus Routes and Escalators", isOn: $everything)
             if let problem = model.problems[.alerts] { Text("Could not get alerts. \(problem)").foregroundStyle(.secondary) }
             ForEach(alerts) { AlertCard(alert: $0) }
             if alerts.isEmpty, model.problems[.alerts] == nil { Text("No alerts right now.").foregroundStyle(.secondary) }

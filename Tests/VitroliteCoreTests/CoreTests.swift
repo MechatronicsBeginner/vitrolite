@@ -39,6 +39,45 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(list[0].affects(.two))
     }
 
+    /// Titles and platform numbers as the TTC sent them on 1 January 2027, except those marked "invented".
+    private func accessibility(_ title: String, _ stops: [String]) -> ServiceAlert {
+        ServiceAlert(id: title, routes: [], stops: stops, effect: "Accessibility", title: title, detail: "")
+    }
+
+    func testAlertPlatformsAreRead() throws {
+        let list = try GTFSRealtime.alerts(Self.fixture("alerts.pb"), now: now)
+        XCTAssertEqual(list[1].stops, ["14111"])
+        XCTAssertEqual(network.elevatorOutages(in: list).keys.sorted(), ["Finch"])
+    }
+
+    func testEscalatorsDoNotBlockStepFreeTrips() {
+        let escalator = accessibility("Laird: Escalator 4 out of service between concourse and service level (landing) due to a technical problem.", ["16075", "16076"])
+        XCTAssertEqual(network.elevatorOutages(in: [escalator]), [:])
+        XCTAssertEqual(escalator.heading, "Escalator Outage")
+        let both = accessibility("Laird: Escalator 4 and elevator 1 out of service.", ["16075"]) // invented
+        let neither = accessibility("Laird: Entrance closed.", ["16075"]) // invented
+        XCTAssertEqual(network.elevatorOutages(in: [both, neither])["Laird"]?.count, 2)
+    }
+
+    /// The TTC tags Museum's alerts with the platforms of Aga Khan Park & Museum too.
+    func testAlertBelongsToTheStationItNames() {
+        let museum = accessibility("Museum: Escalator 2Y1E out of service from concourse to Line 1 platform while we perform maintenance.", ["16218", "16219", "13825", "13826"])
+        XCTAssertEqual(network.stations(for: museum), ["Museum"])
+        let dupont = accessibility("Dupont: Escalator 2S1E out of service from Line 1 Finch via Union platform to concourse while we perform maintenance.", ["13828", "13827"])
+        XCTAssertEqual(network.alerts([dupont], at: "Union"), [])
+        XCTAssertEqual(network.alerts([dupont], at: "Finch"), [])
+        XCTAssertEqual(network.alerts([dupont], at: "Dupont"), [dupont])
+        let unnamed = accessibility("Elevator out of service.", ["13815"]) // invented
+        XCTAssertEqual(network.stations(for: unnamed), ["Union"])
+        let lost = accessibility("Somewhere: Elevator out of service.", ["1"]) // invented
+        XCTAssertEqual(network.unplacedElevatorOutages(in: [lost, unnamed, dupont]), [lost])
+        let delay = ServiceAlert(id: "d", routes: ["1"], effect: "Delays", title: "Line 1: slow near Union", detail: "") // invented
+        XCTAssertEqual(network.alerts([delay, unnamed], at: "Union"), [unnamed, delay], "elevators first")
+        XCTAssertEqual(network.alerts([ServiceAlert(id: "b", routes: ["4"], effect: "Delays", title: "Bayview: slow", detail: "")], at: "Bay"), [], "invented")
+    }
+
+    func testEmptyAnswerIsNotNoAlerts() { XCTAssertThrowsError(try GTFSRealtime.alerts(Data(), now: now)) }
+
     func testDamagedFeedThrows() {
         let whole = Self.fixture("vehicles.pb")
         for cut in [1, 5, 60, whole.count - 1] { XCTAssertThrowsError(try GTFSRealtime.vehicles(whole.prefix(cut)), "cut at \(cut)") }
@@ -163,6 +202,27 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(planner.trip(from: "King", to: "Union", stepFree: true))
         XCTAssertNil(planner.trip(from: "Union", to: "Old Mill", stepFree: true))
         XCTAssertNotNil(planner.trip(from: "Kipling", to: "Dupont", stepFree: true))
+    }
+
+    func testStepFreeTripsAvoidElevatorOutages() {
+        let planner = TripPlanner(network: network)
+        func plan(_ from: String, _ to: String, _ outages: Set<String>) -> (options: [TripPlanner.Option], avoided: [String]) {
+            planner.stepFreeOptions(from: from, to: to, outages: outages, firstWait: nil)
+        }
+        for end in ["Union", "Queen"] {
+            let blocked = plan("Union", "Queen", [end])
+            XCTAssertTrue(blocked.options.isEmpty)
+            XCTAssertEqual(blocked.avoided, [end])
+        }
+        let through = plan("Union", "Wellesley", ["Queen"])
+        XCTAssertEqual(through.options.first?.trip.legs.count, 1, "riding through is fine")
+        XCTAssertEqual(through.avoided, [], "stations that do not matter are not mentioned")
+
+        let usual = plan("Dupont", "Kipling", []).options[0].trip.legs[0].to
+        let detour = plan("Dupont", "Kipling", [usual])
+        XCTAssertEqual(detour.avoided, [usual])
+        XCTAssertFalse(detour.options.isEmpty)
+        XCTAssertTrue(detour.options.allSatisfy { $0.trip.legs.allSatisfy { $0.from != usual && $0.to != usual } })
     }
 
     func testLiveWaitsAreUsed() {
