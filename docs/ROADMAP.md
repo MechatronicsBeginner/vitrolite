@@ -6,7 +6,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | --- | --- | --- | --- |
 | 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
 | 2 | Check the estimator against reality | M | recorder and replay built; first rush-hour recording due 4 January 2027 |
-| 3 | Live elevator outages | S | built; no elevator was out on 1 January 2027, so a real outage has not been seen on screen |
+| 3 | Live elevator outages | S | checked in the simulator against a real outage |
 | 4 | Home Screen widget | M | built; refresh timing and the Lock Screen need a phone |
 | 5 | Ride-along with "get off next stop" | M | |
 | 6 | Timetable data pipeline | M | built and updates itself, buses and streetcars included; load time on a phone waits for TestFlight |
@@ -63,8 +63,13 @@ The alerts feed already carries them; the planner ignores them.
 
 1 January 2027: the station named at the start of the alert wins over its platform IDs, because the TTC tags Museum's
 alerts with Aga Khan Park & Museum's platforms too. An outage rules out the whole station, even where a second elevator
-may still work, since the alerts do not say which trips each elevator serves.
-Left: compare the wording of a real elevator alert. That day's 18 accessibility alerts were all about escalators.
+may still work.
+
+Later that day a real one appeared: Cedarvale's elevator between the Line 5 platform, the Line 1 northbound platform and
+the upper concourse. With live data, Cedarvale's sign said "Elevator outage reported", a step-free trip from Dupont to
+Keelesdale changed at Eglinton instead and showed the alert, and one from Cedarvale said there was no step-free trip and why.
+The alert names the platforms that elevator serves, so blocking only those is possible. It would need a checked list of every
+station's elevators: the TTC's wording alone does not say whether another one covers the same trip.
 
 ## 4. Home Screen widget
 - Small, medium and Lock Screen sizes, fetching the TTC itself through `Core`.

@@ -80,6 +80,23 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(network.alerts([ServiceAlert(id: "b", routes: ["4"], effect: "Delays", title: "Bayview: slow", detail: "")], at: "Bay"), [], "invented")
     }
 
+    /// The first real elevator alert seen, word for word. It was in effect from 8:05 a.m. on 1 January 2027.
+    func testRealElevatorOutageMovesTheTransfer() {
+        let alert = accessibility("Cedarvale: Elevator ELV02-B out of service between Line 5 platform, Line 1 northbound platform/east concourse, and upper concourse while we perform maintenance.", ["16069", "13832", "13831", "16070"])
+        XCTAssertEqual(alert.heading, "Elevator Outage")
+        let outages = network.elevatorOutages(in: [alert])
+        XCTAssertEqual(outages, ["Cedarvale": [alert]])
+        XCTAssertEqual(network.alerts([alert], at: "Cedarvale"), [alert])
+        func plan(_ from: String, _ to: String) -> (options: [TripPlanner.Option], avoided: [String]) {
+            TripPlanner(network: network).stepFreeOptions(from: from, to: to, outages: Set(outages.keys), firstWait: nil)
+        }
+        let detour = plan("Dupont", "Keelesdale")
+        XCTAssertEqual(detour.avoided, ["Cedarvale"])
+        XCTAssertEqual(detour.options.first?.trip.legs.last?.from, "Eglinton", "the only other change between Lines 1 and 5")
+        XCTAssertTrue(plan("Cedarvale", "Union").options.isEmpty)
+        XCTAssertEqual(plan("Dupont", "Wilson").avoided, [], "riding through Cedarvale is fine")
+    }
+
     func testEmptyAnswerIsNotNoAlerts() { XCTAssertThrowsError(try GTFSRealtime.alerts(Data(), now: now)) }
 
     func testDamagedFeedThrows() {

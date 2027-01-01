@@ -42,7 +42,7 @@
 | Screens/*Screen.swift | one file per tab |
 | Widget/BoardView.swift (208) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
 | VitroliteWidget/VitroliteWidget.swift (121) | the widget extension: settings, timeline, sizes |
-| Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
+| Tests/…/CoreTests.swift (364) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
