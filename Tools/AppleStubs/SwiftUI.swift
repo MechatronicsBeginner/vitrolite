@@ -139,6 +139,17 @@ public struct BackgroundTask<Request, Response>: Sendable {}
 public extension BackgroundTask where Request == Void, Response == Void { static func appRefresh(_ identifier: String) -> BackgroundTask<Void, Void> { .init() } }
 struct SceneMod: Scene {}
 public extension Scene { func backgroundTask<D: Sendable, R: Sendable>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene { SceneMod() } }
+// the trip on the map
+public extension View {
+  func onGeometryChange<T: Equatable & Sendable>(for type: T.Type, of transform: @escaping @Sendable (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View { Mod() }
+  func gesture<G: Gesture>(_ g: G) -> some View { Mod() }
+}
+@MainActor public protocol Gesture<Value> { associatedtype Value }
+public struct Ended<V>: Gesture { public typealias Value = V }
+public extension Gesture { func onEnded(_ action: @escaping (Value) -> Void) -> Ended<Value> { .init() } }
+public struct DragGesture: Gesture { public struct Value { public var translation: CGSize { .zero } }; public init(minimumDistance: CGFloat = 10) {} }
+public func withAnimation<R>(_ a: Animation?, _ body: () throws -> R) rethrows -> R { try body() }
+public extension Animation { static var snappy: Animation { .init() } }
 // trip planning
 @preconcurrency public protocol Layout: Sendable { associatedtype Cache = Void; typealias Subviews = LayoutSubviews; func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize; func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) }
 public extension Layout { @MainActor func callAsFunction<V: View>(@ViewBuilder _ content: () -> V) -> some View { Mod() } }
@@ -154,3 +165,4 @@ public extension View {
   func buttonBorderShape(_ s: ButtonBorderShape) -> some View { Mod() }; func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { Mod() }; func datePickerStyle<S: DatePickerStyle>(_ s: S) -> some View { Mod() }; func labelsHidden() -> some View { Mod() }
 }
 public extension View { func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { Mod() } }
+public extension View { func scrollIndicatorsFlash(onAppear: Bool) -> some View { Mod() } }

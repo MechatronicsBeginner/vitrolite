@@ -21,6 +21,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
 | 17 | Siri, Shortcuts and Spotlight | M | built; nobody has spoken to it yet, which needs TestFlight on an iPhone with iOS 27.3 |
+| 18 | Map focused on a planned trip | S | built; dragging the panel and following a real trip need a phone |
 | 19 | Trip planning screens | M | built and checked in the simulator; live countdowns and nearby stops need a phone |
 
 ## 1. First build on the phone
@@ -212,6 +213,14 @@ From peter's design review of 1 January 2027.
 - Alerts for a trip's routes sit on its card in the TTC's own words, also ones that begin before a later trip. Surveys are left out.
 - The place picker goes from here, saved and recent to what is nearby. Walks are estimates.
 - Left: avoiding a chosen line.
+
+## 18. Map focused on a planned trip
+- Other lines fade to 15%. Other stations, stops and vehicles are hidden. "Only This Trip" in the layer menu brings them back.
+- Start, changes and end have their own marks and names. Walks are dashed straight lines, not streets.
+- Vehicles: the next three trains, buses or streetcars to each stop where the rider gets on, from an hour before. Once a ride
+  starts, also those further along it. Buses are matched by the TTC's predicted stops, not by route number.
+- The summary sits over the bottom of the map. Opened, it lists the steps, and tapping one moves the map there.
+- If the buses' feeds fail, the panel says so and shows none.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

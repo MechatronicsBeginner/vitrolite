@@ -96,7 +96,13 @@ final class AppModel {
         }
     }
     var following: Train.ID?
-    var shownTrip: Journey?
+    /// The planned trip on the map.
+    var shownTrip: Journey? { didSet { if shownTrip != oldValue { (arriving, arrivingFailed) = (nil, false) } } }
+    /// Off to see the rest of the network around the trip.
+    var showsOnlyTrip = true
+    /// Buses and streetcars with the stops ahead of them, for the trip on the map. Nil until they are known.
+    private(set) var arriving: [SurfaceTrip]?
+    private(set) var arrivingFailed = false
     /// The ride-along screen, in the Plan tab.
     var showsRide = false
     private(set) var command = MapCommand(target: .downtown)
@@ -246,7 +252,7 @@ final class AppModel {
     /// Only the trains on screen, and never the same ones twice within 15 seconds.
     private func loadTrains() async {
         let shown = switch tab {
-        case .map: layers.trains ? network.patterns : []
+        case .map: watchesTrains ? network.patterns : []
         case .arrivals: network.patterns(on: line)
         default: [Pattern]()
         }
@@ -279,9 +285,41 @@ final class AppModel {
     }
 
     private func loadVehicles() async {
-        guard layers.streetcars || layers.buses else { return }
+        let trip = shownTrip, forTrip = focus?.watched(at: now).contains { $0.ride.line == nil } ?? false
+        guard layers.streetcars || layers.buses || forTrip else { return }
         await attempt(.vehicles) { vehicles = try await client.vehicles() }
+        guard forTrip else { return }
+        let found = try? await client.surfaceTrips()
+        guard !Task.isCancelled, trip == shownTrip else { return }
+        (arriving, arrivingFailed) = (found, found == nil)
     }
+
+    // MARK: The trip on the map
+
+    /// Set while the map shows one trip and little else.
+    var focus: TripFocus? { showsOnlyTrip ? shownTrip.map(TripFocus.init) : nil }
+
+    /// Whether the map needs trains: for the layer, or for a ride of the trip it is focused on.
+    var watchesTrains: Bool { focus?.watched(at: now).contains { $0.ride.line != nil } ?? layers.trains }
+
+    var mapTrains: [Train] {
+        guard let focus else { return layers.trains ? allTrains : [] }
+        return TripFocus.trains(for: focus.watched(at: now), among: allTrains, in: network, clock: Date())
+    }
+
+    var mapVehicles: [Vehicle] {
+        guard let focus else { return vehicles }
+        let wanted = TripFocus.vehicles(for: focus.watched(at: now), among: arriving ?? [], clock: Date())
+        return vehicles.filter { wanted.contains($0.id) }
+    }
+
+    /// Why the trip has no live buses or streetcars on the map, when it should.
+    var tripVehiclesMissing: Bool {
+        guard let watched = focus?.watched(at: now), watched.contains(where: { $0.ride.line == nil }) else { return false }
+        return arrivingFailed || problems[.vehicles] != nil
+    }
+
+    func fitTrip() { if let shownTrip { move(to: .fit(shownTrip.places)) } }
 
     private func loadBikes() async {
         guard layers.bikes else { return }
@@ -411,8 +449,16 @@ final class AppModel {
     func showOnMap(_ trip: Journey) {
         selection = nil
         shownTrip = trip
+        showsOnlyTrip = true
         tab = .map
-        move(to: .fit(trip.places))
+        fitTrip()
+        // "-tripLeg YES" moves on to its first walk, for screenshots.
+        if UserDefaults.standard.bool(forKey: "tripLeg"), case .walk(let walk)? = trip.steps.first { move(to: .fit(walk.path)) }
+        Task {
+            async let trains: Void = loadTrains()
+            await loadVehicles()
+            await trains
+        }
     }
 
     func plan(from: String? = nil, to: String? = nil) {

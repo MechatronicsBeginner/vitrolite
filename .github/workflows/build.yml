@@ -124,6 +124,10 @@ jobs:
             photo "$look-trip-fares" 15 -tab plan -tripsOnly YES -faresOnly YES -rider '<22796f75746822>' -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE" # "youth"
             photo "$look-trip-night" 15 -tab plan -planAt 2027-01-05T03:00:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            # As if it were that morning, with today's real vehicles: the map shows only those near the time of the trip.
+            photo "$look-trip-map-live" 30 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-map-open" 20 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripOpen YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-map-walk" 20 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripLeg YES -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-arrive" 15 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-time" 12 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -pickTime YES -tripFrom "$PARK" -tripTo "$LESLIE"
             # Route 88 has had a route change since 2024. If the TTC ends it, this picture shows no alert, and needs another route.

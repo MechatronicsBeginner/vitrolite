@@ -5,14 +5,18 @@ struct MapScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var searching = false
     @State private var found: String?
+    @State private var panelHeight: CGFloat = 0
+    /// Launching with "-tripOpen YES" opens the trip's panel, for screenshots.
+    @State private var panelOpen = UserDefaults.standard.bool(forKey: "tripOpen")
 
     var body: some View {
         @Bindable var model = model
         // The stack keeps the buttons in the safe area while the map runs under the status and tab bars.
         ZStack {
             TransitMapView(
-                network: model.network, stops: model.stops, streetcars: model.surface.streetcars, trains: model.allTrains, vehicles: model.vehicles, bikes: model.bikes,
+                network: model.network, stops: model.stops, streetcars: model.surface.streetcars, trains: model.mapTrains, vehicles: model.mapVehicles, bikes: model.bikes,
                 layers: model.layers, palette: model.palette, selection: model.selection, following: model.following, trip: model.shownTrip,
+                focus: model.focus, covered: model.shownTrip == nil ? 0 : panelHeight,
                 command: model.command, showsLocation: model.location != nil, dark: colorScheme == .dark,
                 onSelect: { model.selection = $0 },
                 onPan: { model.following = nil }
@@ -21,7 +25,15 @@ struct MapScreen: View {
             .accessibilityLabel("Map of Toronto transit. The Arrivals tab has the same information as a list.")
         }
         .overlay(alignment: .top) { notice }
-        .overlay(alignment: .bottomTrailing) { controls }
+        .overlay(alignment: .bottomTrailing) {
+            VStack(alignment: .trailing, spacing: 0) {
+                if model.shownTrip == nil || !panelOpen { controls }
+                if let trip = model.shownTrip {
+                    TripPanel(trip: trip, open: $panelOpen)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+                }
+            }
+        }
         // The station opens once the search sheet is gone: two sheets cannot be up at once.
         .sheet(isPresented: $searching, onDismiss: {
             if let found { model.showOnMap(.station(found)) }
@@ -40,27 +52,25 @@ struct MapScreen: View {
     }
 
     @ViewBuilder private var notice: some View {
-        if let problem = model.problems[.trains] {
+        let trains = model.watchesTrains
+        // Another line's trouble is no news for this trip.
+        let stopped = model.focus.map { model.stoppedLines.intersection($0.trip.rides.compactMap(\.line)) } ?? model.stoppedLines
+        if let problem = model.problems[.trains], trains || model.focus == nil {
             if model.subway?.opening != nil {
                 nightPill("Train times are not updating. By the timetable, the subway is closed.", "wifi.exclamationmark")
             } else {
                 pill("Train times are not updating. \(problem)", "wifi.exclamationmark")
             }
-        } else if model.layers.trains, model.subway?.opening != nil {
+        } else if trains, model.subway?.opening != nil {
             nightPill("The subway is closed right now.", "moon.zzz")
-        } else if model.layers.trains, model.subway == .noTrains {
+        } else if trains, model.subway == .noTrains {
             nightPill("No trains are running right now.", "moon.zzz")
-        } else if model.layers.trains, model.subway == .missing {
+        } else if trains, model.subway == .missing {
             pill(SubwayNote.missing, "exclamationmark.triangle")
-        } else if let trip = model.shownTrip {
-            Button { model.shownTrip = nil } label: {
-                pill("\(trip.from) to \(trip.to)", "xmark.circle.fill")
-            }
-            .accessibilityHint("Hides the trip")
-        } else if model.onBackup, model.layers.trains {
+        } else if model.onBackup, trains {
             pill(BackupNote.text, BackupNote.icon)
-        } else if !model.stoppedLines.isEmpty, model.layers.trains, !model.hidesStoppedNotice {
-            let lines = model.stoppedLines.map(\.rawValue).sorted().formatted()
+        } else if !stopped.isEmpty, trains, !model.hidesStoppedNotice {
+            let lines = stopped.map(\.rawValue).sorted().formatted()
             Button { model.hidesStoppedNotice = true } label: {
                 pill("Line \(lines) trains are not shown. The TTC's live times have stopped changing.", "xmark.circle.fill")
             }
@@ -87,13 +97,20 @@ struct MapScreen: View {
         @Bindable var model = model
         return VStack(spacing: 12) {
             Menu {
-                Toggle("Trains", systemImage: VehicleKind.train.symbol, isOn: $model.layers.trains)
-                Toggle("Streetcars", systemImage: VehicleKind.streetcar.symbol, isOn: $model.layers.streetcars)
-                Toggle("Buses", systemImage: VehicleKind.bus.symbol, isOn: $model.layers.buses)
+                if model.shownTrip != nil { Toggle("Only This Trip", systemImage: "scope", isOn: $model.showsOnlyTrip) }
+                if model.focus == nil {
+                    Toggle("Trains", systemImage: VehicleKind.train.symbol, isOn: $model.layers.trains)
+                    Toggle("Streetcars", systemImage: VehicleKind.streetcar.symbol, isOn: $model.layers.streetcars)
+                    Toggle("Buses", systemImage: VehicleKind.bus.symbol, isOn: $model.layers.buses)
+                }
                 Toggle("Bike Share", systemImage: "bicycle", isOn: $model.layers.bikes)
             } label: { icon("square.3.layers.3d", "Map Layers") }
             Button { model.selection = nil; searching = true } label: { icon("magnifyingglass", "Find a Station") }
-            Button { model.move(to: .network) } label: { icon("arrow.up.left.and.arrow.down.right", "Show Every Line") }
+            if model.shownTrip == nil {
+                Button { model.move(to: .network) } label: { icon("arrow.up.left.and.arrow.down.right", "Show Every Line") }
+            } else {
+                Button { model.fitTrip() } label: { icon("arrow.up.left.and.arrow.down.right", "Show Whole Trip") }
+            }
             Button { Task { await model.findNearby() } } label: { icon("location.fill", "Stops Near Me") }
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge) // like the system's bar icons, which stay inside their buttons

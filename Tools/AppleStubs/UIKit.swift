@@ -20,7 +20,7 @@ public enum UIUserInterfaceStyle { case dark, light, unspecified }
 public class UITraitCollection { public var userInterfaceStyle: UIUserInterfaceStyle { .dark } }
 public struct UIEdgeInsets { public init(top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) {} }
 @MainActor public enum UIAccessibility { public static var isReduceMotionEnabled: Bool { false } }
-@MainActor open class UIView: NSObject { public nonisolated override init() {}; public var bounds: CGRect { .zero }; public var window: UIView? { nil }; public var traitCollection: UITraitCollection { fatalError() }; public func addGestureRecognizer(_ g: UIGestureRecognizer) {}
+@MainActor open class UIView: NSObject { public nonisolated override init() {}; public var bounds: CGRect { .zero }; public var layoutMargins: UIEdgeInsets { get { fatalError() } set {} }; public var window: UIView? { nil }; public var traitCollection: UITraitCollection { fatalError() }; public func addGestureRecognizer(_ g: UIGestureRecognizer) {}
   public class func animate(withDuration: TimeInterval, animations: @escaping () -> Void) {}
   public var isAccessibilityElement: Bool { get { false } set {} }; public var accessibilityLabel: String? { get { nil } set {} } }
 public struct Selector { public init(_ s: String) {} }
@@ -29,3 +29,4 @@ public class UIPanGestureRecognizer: UIGestureRecognizer {}
 @MainActor public protocol UIGestureRecognizerDelegate: NSObjectProtocol { func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool }
 @MainActor public class UIApplication { public class var openSettingsURLString: String { "" }; public class var shared: UIApplication { fatalError() }; public var backgroundRefreshStatus: UIBackgroundRefreshStatus { .available } }
 public enum UIBackgroundRefreshStatus: Int { case restricted, denied, available }
+public extension UIColor { static var secondarySystemGroupedBackground: UIColor { .white } }

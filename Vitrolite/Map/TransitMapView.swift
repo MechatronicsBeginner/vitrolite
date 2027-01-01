@@ -21,6 +21,10 @@ struct TransitMapView: UIViewRepresentable {
     let selection: MapSelection?
     let following: Train.ID?
     let trip: Journey?
+    /// Set while the map shows only the trip. Trains and vehicles are then only the trip's own.
+    let focus: TripFocus?
+    /// Height of the trip's panel over the bottom of the map.
+    let covered: CGFloat
     let command: MapCommand
     let showsLocation: Bool
     let dark: Bool
@@ -52,12 +56,13 @@ struct TransitMapView: UIViewRepresentable {
 /// A marker. `coordinate` is observable by MapKit, so setting it moves the marker.
 final class TransitAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate: CLLocationCoordinate2D
-    let selection: MapSelection
+    /// Nil if tapping it opens nothing.
+    let selection: MapSelection?
     var style: MarkerStyle
     var spoken: String
     var order: Float
 
-    init(coordinate: CLLocationCoordinate2D, selection: MapSelection, style: MarkerStyle, spoken: String, order: Float) {
+    init(coordinate: CLLocationCoordinate2D, selection: MapSelection?, style: MarkerStyle, spoken: String, order: Float) {
         self.coordinate = coordinate
         self.selection = selection
         self.style = style
@@ -70,6 +75,7 @@ final class RoutePolyline: MKPolyline {
     var stroke: UIColor = .gray
     var width: CGFloat = 1
     var fade: CGFloat = 1
+    var dashed = false
 }
 
 @MainActor
@@ -81,8 +87,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private var markers: [String: TransitAnnotation] = [:]
     private var drawnPalette: LinePalette?
     private var drawnTrip: Journey?
+    private var drawnFocus: TripFocus?
     private var drawnStreetcars: [StreetcarRoute]?
     private var drawnDark: Bool?
+    private var covered: CGFloat = 0
     private var lastCommand: UUID?
     private var clock: Task<Void, Never>?
     private let rank: [String: Int]
@@ -113,6 +121,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     func update(to content: TransitMapView) {
         self.content = content
         guard let map else { return }
+        // Keeps Apple's logo and Legal link above the trip's panel, and centres the map in what is left.
+        if covered != content.covered { covered = content.covered; map.layoutMargins = UIEdgeInsets(top: 0, left: 8, bottom: content.covered, right: 8) }
         if map.showsUserLocation != content.showsLocation { map.showsUserLocation = content.showsLocation }
         drawRoutes()
         drawMarkers()
@@ -122,6 +132,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     /// The first move has to wait until the map has its full size: fitting a sliver of a map zooms far into empty ground.
     private func obeyCommand() {
         guard let map, map.bounds.width > 0, map.bounds.height > 300, content.command.id != lastCommand else { return }
+        if content.trip != nil, content.covered == 0 { return } // the trip's panel has not been measured yet
         lastCommand = content.command.id
         move(to: content.command.target)
     }
@@ -145,8 +156,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         guard let map, !places.isEmpty else { return }
         let rect = places.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.clLocation), size: MKMapSize(width: 1, height: 1))) }
         // Leave room for the sheet when something is selected.
-        let covered = content.selection == nil ? 40 : map.bounds.height * 0.4
-        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 70, left: 30, bottom: covered, right: 30), animated: animated)
+        let covered = content.selection != nil ? map.bounds.height * 0.4 : 40
+        // A trip's pins have names under them, and the map's buttons are on the right.
+        let (left, right): (CGFloat, CGFloat) = content.trip == nil ? (30, 30) : (56, 84)
+        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 70, left: left, bottom: covered, right: right), animated: animated)
     }
 
     /// Zoom on the familiar 0 to 20 web map scale.
@@ -159,20 +172,22 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
 
     private func drawRoutes() {
         let streetcars = content.layers.streetcars ? content.streetcars : []
-        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != streetcars || drawnDark != content.dark else { return }
+        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnFocus != content.focus || drawnStreetcars != streetcars || drawnDark != content.dark else { return }
         drawnPalette = content.palette
         drawnTrip = content.trip
+        drawnFocus = content.focus
         drawnStreetcars = streetcars
         drawnDark = content.dark
         map.removeOverlays(map.overlays)
-        let network = content.network, fade: CGFloat = content.trip == nil ? 1 : 0.25, outline = UIColor.outline(dark: content.dark)
+        let network = content.network, fade: CGFloat = content.focus == nil ? 1 : 0.15, outline = UIColor.outline(dark: content.dark)
 
-        func add(_ places: [Coordinate], _ stroke: UIColor, _ width: CGFloat, _ fade: CGFloat) {
+        func add(_ places: [Coordinate], _ stroke: UIColor, _ width: CGFloat, _ fade: CGFloat, dashed: Bool = false) {
             let points = places.map(\.clLocation)
             let line = RoutePolyline(coordinates: points, count: points.count)
             line.stroke = stroke
             line.width = width
             line.fade = fade
+            line.dashed = dashed
             map.addOverlay(line, level: .aboveRoads)
         }
         for route in streetcars { add(route.path, .streetcar, 2, 0.6 * fade) }
@@ -185,7 +200,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         for step in content.trip?.steps ?? [] {
             switch step {
             case .walk(let walk) where walk.path.count > 1:
-                add(walk.path, outline, 3, 1)
+                add(walk.path, content.dark ? .trim : .white, 9, 0.8)
+                add(walk.path, outline, 5, 1, dashed: true)
             case .ride(let ride):
                 let places = ride.calls.compactMap(\.coordinate)
                 add(places, outline, 12, 1)
@@ -206,7 +222,9 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         var wanted: Set<String> = []
 
         func put(_ selection: MapSelection, _ place: Coordinate, _ style: MarkerStyle, _ order: Float, _ spoken: String, glide: Bool = false) {
-            let id = selection.id
+            put(selection.id, selection, place, style, order, spoken, glide)
+        }
+        func put(_ id: String, _ selection: MapSelection?, _ place: Coordinate, _ style: MarkerStyle, _ order: Float, _ spoken: String, _ glide: Bool = false) {
             wanted.insert(id)
             guard let marker = markers[id] else {
                 let marker = TransitAnnotation(coordinate: place.clLocation, selection: selection, style: style, spoken: spoken, order: order)
@@ -221,26 +239,39 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
             restyle(marker, style)
         }
 
-        for (name, place) in network.stations {
-            let rank = rank[name] ?? 0, selected = content.selection == .station(name)
+        let focus = content.focus, marked = Set(focus?.points.compactMap(\.station) ?? [])
+        for point in focus?.points ?? [] {
+            let small = point.kind == .board || point.kind == .leave
+            let spoken = switch point.kind {
+            case .start: "Start, \(point.name)"
+            case .board: "Get on at \(point.name)"
+            case .change: point.label
+            case .leave: "Get off at \(point.name)"
+            case .end: "End, \(point.name)"
+            }
+            put("trip-\(point.kind)-\(point.name)-\(point.coordinate.lat)", point.station.map(MapSelection.station), point.coordinate,
+                .tripPoint(point.kind, label: small && zoom <= 12.9 ? nil : point.label, dark: dark), small ? 780 : 860, spoken)
+        }
+        for (name, place) in network.stations where focus.map({ $0.stations.contains(name) && !marked.contains(name) }) ?? true {
+            let rank = focus == nil ? rank[name] ?? 0 : 0, selected = content.selection == .station(name)
             let labelled = selected || (rank == 2 && zoom > 10.6) || (rank == 1 && zoom > 11.2) || zoom > 12.9
             let radius = (zoom > 12 ? 5 : zoom > 10.5 ? 4 : 3) + (rank == 2 ? 2 : 0)
             put(.station(name), place, .station(radius: radius, label: labelled ? name : nil, selected: selected, dark: dark), selected ? 900 : 400 + Float(rank), name + " station")
         }
-        if layers.trains {
+        if layers.trains || focus != nil {
             let now = Date()
-            for train in content.trains { if let (place, style) = look(of: train, at: now, zoom) { put(train.selection, place, style, 800, "Line \(train.pattern.prefix(1)) train") } }
+            for train in content.trains { if let (place, style) = look(of: train, at: now, zoom) { put(train.selection, place, style, focus == nil ? 800 : 870, "Line \(train.pattern.prefix(1)) train") } }
         }
-        for vehicle in content.vehicles where (vehicle.isStreetcar ? layers.streetcars : layers.buses && zoom > 11) && visible(vehicle.coordinate) {
+        for vehicle in content.vehicles where (focus != nil || (vehicle.isStreetcar ? layers.streetcars : layers.buses && zoom > 11)) && visible(vehicle.coordinate) {
             let kind: VehicleKind = vehicle.isStreetcar ? .streetcar : .bus, fill = vehicle.isStreetcar ? Contrast.streetcar : Contrast.trim
             let heading = vehicle.bearing.map { (Int(($0 / 10).rounded()) * 10 + 360) % 360 }, selected = content.selection == .vehicle(vehicle.id)
-            let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected)
+            let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected || focus != nil)
                 ? .badge(kind, number: vehicle.route, fill: fill, ink: 0xFFFFFF, heading: heading, selected: selected)
                 : .arrowhead(kind, fill: fill, heading: heading)
-            put(.vehicle(vehicle.id), vehicle.coordinate, style, selected ? 850 : vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
+            put(.vehicle(vehicle.id), vehicle.coordinate, style, focus != nil ? 870 : selected ? 850 : vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
         }
-        if zoom > 14.8, layers.streetcars || layers.buses {
-            for stop in content.stops where visible(stop.coordinate) {
+        if focus != nil ? zoom > 13 : zoom > 14.8 && (layers.streetcars || layers.buses) {
+            for stop in content.stops where focus?.codes.contains(stop.code) ?? true && visible(stop.coordinate) {
                 let selected = content.selection == .stop(stop)
                 put(.stop(stop), stop.coordinate, .stop(selected: selected), selected ? 850 : 300, "Stop, " + stop.name)
             }
@@ -262,7 +293,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         let place = content.network.place(pattern, at: position)
         let degrees = (Int((place.heading * 180 / .pi / 5).rounded()) * 5 + 360) % 360, fill = content.palette.fillHex(pattern.line)
         let selected = content.selection == train.selection
-        let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected)
+        let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected || content.focus != nil)
             ? .badge(.train, number: pattern.line.rawValue, fill: fill, ink: content.palette.textHex(pattern.line), heading: degrees, selected: selected)
             : .arrowhead(.train, fill: fill, heading: degrees)
         return (place.coordinate, style)
@@ -289,7 +320,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private func tick() {
         guard let map, map.window != nil else { return }
         obeyCommand()
-        guard content.layers.trains else { return }
+        guard content.layers.trains || content.focus != nil else { return }
         let now = Date(), zoom = zoom
         for train in content.trains {
             guard let marker = markers[train.selection.id] else { continue }
@@ -314,6 +345,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         renderer.alpha = line.fade
         renderer.lineCap = .round
         renderer.lineJoin = .round
+        if line.dashed { renderer.lineDashPattern = [2, 9] }
         return renderer
     }
 
@@ -326,7 +358,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
 
     func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) {
         mapView.deselectAnnotation(annotation, animated: false)
-        if let marker = annotation as? TransitAnnotation { content.onSelect(marker.selection) }
+        if let selection = (annotation as? TransitAnnotation)?.selection { content.onSelect(selection) }
     }
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
