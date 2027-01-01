@@ -1,0 +1,37 @@
+name: Probe
+on: { push: { branches: [probe-routes] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cat > /tmp/p.py <<'P'
+          import csv,io,json,urllib.request,zipfile,collections
+          A="https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=merged-gtfs-ttc-routes-and-schedules"
+          r=json.load(urllib.request.urlopen(A,timeout=60))["result"]["resources"]
+          r=max((x for x in r if x["format"].upper()=="ZIP"),key=lambda x:x.get("last_modified") or x["created"]); print("SOURCE",r.get("last_modified"))
+          z=zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(r["url"],timeout=300).read()))
+          rows=lambda n:csv.DictReader(io.TextIOWrapper(z.open(n),"utf-8-sig"))
+          app=json.load(open("Vitrolite/Resources/routes.json")); stops={s[0]:s for s in json.load(open("Vitrolite/Resources/stops.json"))}
+          names={}; short={}
+          for x in rows("routes.txt"): names[x["route_short_name"]]=(x["route_long_name"],x["route_type"],x["route_id"]); short[x["route_id"]]=x["route_short_name"]
+          print("IDDIFF",[k for k,v in names.items() if k!=v[2]][:20])
+          for k,v in sorted(names.items()):
+            if (app.get(k) or "").lower()!=v[0].lower(): print("NAME",k,"| app:",app.get(k),"| city:",v[0])
+          print("GONE",{k:v for k,v in app.items() if k not in names})
+          print("NIGHT",sorted(k for k in names if len(k)==3 and k[0]=="3"), "TYPE0",[k for k,v in names.items() if v[1]=="0"])
+          trip={x["trip_id"]:short[x["route_id"]] for x in rows("trips.txt")}
+          used=collections.defaultdict(set)
+          for x in rows("stop_times.txt"): used[x["stop_id"]].add(trip[x["trip_id"]])
+          city={x["stop_id"]:x for x in rows("stops.txt")}
+          net={p for v in json.load(open("Vitrolite/Resources/network.json"))["patterns"].values() for p in v["stops"]}
+          miss=[s for s in used if s not in stops and s not in net]
+          moved=[s for s in used if s in stops and abs(float(city[s]["stop_lat"])-stops[s][3])+abs(float(city[s]["stop_lon"])-stops[s][4])>.0005]
+          print("STOPS used",len(used),"missing from app",len(miss),"moved 50m+",len(moved),"app stops unused now",len([s for s in stops if s not in used]))
+          c=collections.Counter(r for s in miss for r in used[s]); print("MISSBYROUTE",c.most_common(30))
+          print("MISSNIGHT",len([s for s in miss if any(len(r)==3 and r[0]=="3" for r in used[s])]))
+          P
+          python3 /tmp/p.py
