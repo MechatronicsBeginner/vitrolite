@@ -43,8 +43,16 @@ final class RideCompanion {
         }
         Task {
             // iOS asks the person once. After that only the Settings app can change the answer.
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             await readPermission()
+            if notificationsAllowed == nil {
+                var options: UNAuthorizationOptions = [.alert, .sound]
+                #if DEBUG
+                // The automatic screenshots have nobody to answer the question, and it would cover the screen.
+                if UserDefaults.standard.bool(forKey: "startRide") { options.insert(.provisional) }
+                #endif
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: options)
+                await readPermission()
+            }
             await tell()
         }
     }
