@@ -52,6 +52,7 @@ final class AppModel {
     private(set) var vehicles: [Vehicle] = []
     private(set) var bikes: [BikeStation] = []
     private(set) var alerts: [ServiceAlert] = []
+    private(set) var alertsChecked: Date?
     private(set) var problems: [Feed: String] = [:]
     private(set) var trainsLoaded = false
     private var trainsAsked: [String: Date] = [:]
@@ -174,7 +175,23 @@ final class AppModel {
     }
 
     private func loadAlerts() async {
-        await attempt(.alerts) { alerts = try await client.alerts() }
+        await attempt(.alerts) {
+            alerts = try await client.alerts()
+            alertsChecked = Date()
+        }
+    }
+
+    /// For a step-free plan, which should not rest on an old answer.
+    func refreshAlerts() async {
+        if problems[.alerts] != nil || Date().timeIntervalSince(alertsChecked ?? .distantPast) > 90 { await loadAlerts() }
+    }
+
+    var elevatorOutages: [String: [ServiceAlert]] { network.elevatorOutages(in: alerts) }
+
+    /// Set while the alerts feed is failing. Outages from the last good answer still count until it recovers.
+    var elevatorProblem: String? {
+        guard problems[.alerts] != nil else { return nil }
+        return "Elevator outages could not be checked" + (alertsChecked.map { " since \(Clock.text($0))" } ?? "") + ". Check ttc.ca before you go."
     }
 
     private func refreshLayers() async {

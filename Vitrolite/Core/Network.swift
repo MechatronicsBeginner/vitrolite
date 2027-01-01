@@ -78,6 +78,7 @@ struct TransitNetwork: Sendable {
     let streetcars: [StreetcarRoute]
     let stationNames: [String]
     private let byID: [String: Pattern]
+    private let byPlatform: [String: String]
 
     /// Checked against ttc.ca project pages on 1 January 2027. `unconfirmed` stations had
     /// elevators due by the end of 2026. Neither kind is used for step-free trips.
@@ -103,6 +104,7 @@ struct TransitNetwork: Sendable {
             .sorted { $0.id < $1.id }
         stationNames = stations.keys.sorted()
         byID = Dictionary(uniqueKeysWithValues: patterns.map { ($0.id, $0) })
+        byPlatform = Dictionary(patterns.flatMap { zip($0.platforms, $0.stations) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// Two stations were renamed, and plenty of people still use the old names.
@@ -115,6 +117,7 @@ struct TransitNetwork: Sendable {
     }
 
     func pattern(_ id: String) -> Pattern? { byID[id] }
+    func station(platform id: String) -> String? { byPlatform[id] }
     func patterns(on line: TransitLine) -> [Pattern] { patterns.filter { $0.line == line } }
     func lines(at station: String) -> [TransitLine] {
         TransitLine.allCases.filter { line in patterns.contains { $0.line == line && $0.stations.contains(station) } }
