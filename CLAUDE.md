@@ -4,6 +4,7 @@
 - `Tools/check.sh` runs engine tests and type-checks every screen without a Mac. First run installs Swift (about 2 min).
 - `Tools/check.sh types` is types only, about 4 seconds. Use it after each edit.
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
+  `[build][widget]` photographs only the widget.
   Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
 - `REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording` scores the train positions. Recordings come from the Record trains workflow.
 - TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
@@ -24,6 +25,8 @@
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
+| Core/Clock.swift (29) | clock times in Toronto |
+| Core/StationBoard.swift (193) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
@@ -31,11 +34,15 @@
 | Map/MarkerArt.swift (152) | marker drawing |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
+| Widget/BoardView.swift (203) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
+| VitroliteWidget/VitroliteWidget.swift (135) | the widget extension: settings, timeline, sizes |
 | Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
+`Vitrolite/Core` joins the widget automatically too. Any other app file the widget needs is listed once in project.pbxproj, under
+"App files the widget also uses", and in `Tools/check.sh`.
 
 ## Conventions
 - `Core` imports only Foundation, so it runs on Linux and inside a widget. Logic goes there, with a test.
@@ -59,6 +66,8 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 ## Traps already hit
 - Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them.
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
+- In the widget's settings types, one property per line: Apple's intents tool fails on `let a: A, b: B`, and only on a Mac.
+- The widget cannot see the app's saved settings or files. That would take an App Group, which is one more thing to register.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.
