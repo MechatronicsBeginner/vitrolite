@@ -27,7 +27,7 @@ jobs:
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60 # the full set of pictures took 22 minutes before the last ones were added
     steps:
       - uses: actions/checkout@v4
@@ -147,7 +147,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.testflight || contains(github.event.head_commit.message, '[testflight]'))
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
     steps:
