@@ -17,15 +17,17 @@ struct TripPanel: View {
                 // Only as tall as its steps, until they no longer fit.
                 ViewThatFits(in: .vertical) {
                     details
-                    ScrollView { details }
+                    ScrollView { details }.scrollIndicatorsFlash(onAppear: true) // the cut can fall between two steps
                 }
-                .frame(maxWidth: nil, maxHeight: textSize.isAccessibilitySize ? 250 : 300)
+                .frame(maxWidth: nil, maxHeight: textSize.isAccessibilitySize ? 250 : 380)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26)) // solid, so grey text stays readable over any map
-        .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
+        .background {
+            // Solid, so grey text stays readable over any map. The shadow is the card's alone, or the words would cast one too.
+            RoundedRectangle(cornerRadius: 26).fill(Color(uiColor: .secondarySystemGroupedBackground)).shadow(color: .black.opacity(0.2), radius: 8, y: 2)
+        }
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
 

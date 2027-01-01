@@ -35,7 +35,7 @@ final class JourneyPlannerTests: XCTestCase {
         // Route 7 along the street, then route 8 north from a stop 50 metres away.
         let p = try planner([pattern("7", [0, 1, 2], [300, 300], clock(5, 10, 15, 25)), pattern("8", [3, 4], [600], clock(12, 30))])
         let options = try await find(p, 0, 4)
-        XCTAssertEqual(options.map(\.label), ["Fastest, Fewest Transfers"])
+        XCTAssertEqual(options.map(\.label), ["Earliest Arrival, Fewest Transfers"])
         let trip = options[0].journey
         XCTAssertEqual(trip.rides.map(\.route), ["7", "8"])
         XCTAssertEqual(trip.rides[1].from.time, at(30), "two minutes is not enough to change at 8:12")

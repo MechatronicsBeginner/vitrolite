@@ -61,9 +61,7 @@ extension View {
 
 extension View {
     /// Ends the list in a clear edge above the glass tab bar, because text passing behind it makes both hard to read.
-    @ViewBuilder func hardEdgeAboveTabBar() -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectStyle(.hard, for: .bottom) } else { self }
-    }
+    func hardEdgeAboveTabBar() -> some View { scrollEdgeEffectStyle(.hard, for: .bottom) }
 }
 
 /// "3 min, then 7, 11"

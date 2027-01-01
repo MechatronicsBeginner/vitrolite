@@ -156,11 +156,13 @@ public extension Layout { @MainActor func callAsFunction<V: View>(@ViewBuilder _
 public struct LayoutSubview { public func sizeThatFits(_ p: ProposedViewSize) -> CGSize { .zero }; public func place(at position: CGPoint, anchor: UnitPoint = .top, proposal: ProposedViewSize) {} }
 public struct LayoutSubviews: RandomAccessCollection { public var startIndex: Int { 0 }; public var endIndex: Int { 0 }; public subscript(i: Int) -> LayoutSubview { .init() } }
 public struct ProposedViewSize { public var width: CGFloat?, height: CGFloat?; public static let unspecified = Self() }
-@available(iOS 26, *) public struct ScrollEdgeEffectStyle { public static var hard: Self { .init() } }
+public struct ScrollEdgeEffectStyle { public static var hard: Self { .init() } }
 public struct ButtonBorderShape { public static let capsule = Self() }
 public protocol ToggleStyle {}; public struct ButtonToggleStyle: ToggleStyle {}; public extension ToggleStyle where Self == ButtonToggleStyle { static var button: Self { .init() } }
 public protocol DatePickerStyle {}; public struct WheelDatePickerStyle: DatePickerStyle {}; public extension DatePickerStyle where Self == WheelDatePickerStyle { static var wheel: Self { .init() } }
 public extension View {
-  @available(iOS 26, *) func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { Mod() }
+  func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { Mod() }
   func buttonBorderShape(_ s: ButtonBorderShape) -> some View { Mod() }; func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { Mod() }; func datePickerStyle<S: DatePickerStyle>(_ s: S) -> some View { Mod() }; func labelsHidden() -> some View { Mod() }
 }
+public extension View { func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { Mod() } }
+public extension View { func scrollIndicatorsFlash(onAppear: Bool) -> some View { Mod() } }

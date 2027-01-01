@@ -122,7 +122,8 @@ actor JourneyPlanner {
         let careful = ways + ask.journeys(search, dislike: 5)
         // Of trips that get there at about the same time, the one with the least walking.
         let fastest = careful.filter { $0.arrives <= soonest.arrives + 60 && $0.rides.count <= soonest.rides.count }.min { $0.metresWalked < $1.metresWalked } ?? soonest
-        var picks = [("Fastest", fastest)]
+        // Not "Fastest": a trip that leaves later can take fewer minutes and still get there after this one.
+        var picks = [("Earliest Arrival", fastest)]
         if let simple = ways.first(where: { $0.arrives <= fastest.arrives + 45 * 60 && $0.rides.count <= fastest.rides.count }) { picks.append(("Fewest Transfers", simple.rides.count == fastest.rides.count ? fastest : simple)) }
         let easy = careful.filter { $0.arrives <= fastest.arrives + 30 * 60 }.min { ($0.metresWalked, $0.arrives) < ($1.metresWalked, $1.arrives) }
         if let easy, easy.metresWalked <= fastest.metresWalked - 200 { picks.append(("Less Walking", easy)) }
