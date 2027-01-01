@@ -25,8 +25,8 @@
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
-| Core/Clock.swift (29) | clock times in Toronto |
-| Core/StationBoard.swift (193) | everything the widget shows, worked out in advance, and its loader |
+| Core/Clock.swift (22) | clock times in Toronto |
+| Core/StationBoard.swift (183) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
@@ -34,8 +34,8 @@
 | Map/MarkerArt.swift (152) | marker drawing |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
-| Widget/BoardView.swift (203) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
-| VitroliteWidget/VitroliteWidget.swift (135) | the widget extension: settings, timeline, sizes |
+| Widget/BoardView.swift (208) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
+| VitroliteWidget/VitroliteWidget.swift (121) | the widget extension: settings, timeline, sizes |
 | Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
