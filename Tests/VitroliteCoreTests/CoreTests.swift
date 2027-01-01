@@ -197,7 +197,22 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(trip.legs[0].to, "Eglinton")
     }
 
-    func testStepFreeTripsAvoidUnconfirmedStations() {
+    /// Read off the TTC's rail map of 10 December 2026: every other station has the accessible symbol.
+    func testStepFreeStationsMatchTheOfficialMap() {
+        XCTAssertEqual(network.stationNames.filter { network.stepFree($0) != .yes }, ["Islington", "King", "Old Mill"])
+        XCTAssertNotNil(TripPlanner(network: network).trip(from: "Museum", to: "College", stepFree: true))
+    }
+
+    /// Every route on the TTC's Blue Night Network map of 10 December 2026.
+    func testBlueNightRoutesHaveNames() throws {
+        let names = try JSONDecoder().decode([String: String].self, from: Self.resource("routes.json"))
+        let night = [300, 301, 304, 305, 306, 307, 310, 312, 315, 316, 320, 322, 324, 325, 329, 334, 335, 336, 337, 339, 340, 341,
+                     343, 345, 352, 353, 354, 363, 365, 373, 384, 385, 386, 395, 396].map(String.init)
+        XCTAssertEqual(night.filter { names[$0] == nil }, [])
+        XCTAssertEqual(night.filter(Route.isStreetcar), ["301", "304", "305", "306", "310", "312"], "307 is a bus")
+    }
+
+    func testStepFreeTripsAvoidStationsWithoutElevators() {
         let planner = TripPlanner(network: network)
         XCTAssertNil(planner.trip(from: "King", to: "Union", stepFree: true))
         XCTAssertNil(planner.trip(from: "Union", to: "Old Mill", stepFree: true))

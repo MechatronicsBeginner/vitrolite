@@ -16,6 +16,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 10 | Fares | S | needs 7 or 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
+| 13 | Follow the TTC's new stop IDs | S | urgent: the new timetable starts 3 January 2027 |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -72,6 +73,10 @@ Everything about scheduled buses and streetcars depends on this.
 - Start from an address, a saved place or "here".
 - Choices: fastest, fewest transfers, least walking, step-free.
 - Live delays applied to the first leg. Blue Night routes work after 1:30 a.m.
+- Overnight: the TTC's Blue Night Network map (10 December 2026) has 35 routes, 300 to 396. They are separate routes, not
+  late runs of the day ones: 307 Bathurst is a bus though 511 is a streetcar, and 300 and 334 stand in for Lines 2 and 5.
+  Trips between about 1:30 and 5 a.m. belong to the day before in the timetable, with times past 24:00.
+- Check route lists against that map, not the System or Downtown maps of 20 December 2026, which show holiday service.
 - Checked against a slow brute-force search on 500 random trips. Under 300 ms on the phone.
 
 ## 8. GO Transit and UP Express
@@ -107,3 +112,11 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.
 - Shared "hidden gems": needs accounts and moderation.
 - Crowding guesses for trains: the TTC publishes none, so any number would be invented.
+
+## 13. Follow the TTC's new stop IDs
+Background in FEEDS.md. Wrong times at the right stop would look live and break the "real data only" rule.
+- `stops.json` rebuilt from the City's file, keeping the old ID beside the new one. Compared by pole number on 1 January 2027, the
+  app lacks 896 stops, and 182 of its 9,109 are gone.
+- The app works out which IDs the live feed is using by comparing vehicles' positions with the stops they report. If neither
+  set fits, stop pages say so and show no times.
+- Saved stops survive the change, matched by pole number.

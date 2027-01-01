@@ -61,13 +61,12 @@ struct StreetcarRoute: Identifiable, Sendable {
 }
 
 enum StepFree: Sendable {
-    case yes, no, unconfirmed
+    case yes, no
 
     var label: String {
         switch self {
         case .yes: "Step-free station"
         case .no: "Not step-free yet"
-        case .unconfirmed: "New elevators were due by the end of 2026. Check ttc.ca first"
         }
     }
 }
@@ -80,10 +79,11 @@ struct TransitNetwork: Sendable {
     private let byID: [String: Pattern]
     private let byPlatform: [String: String]
 
-    /// Checked against ttc.ca project pages on 1 January 2027. `unconfirmed` stations had
-    /// elevators due by the end of 2026. Neither kind is used for step-free trips.
+    /// The only three stations without the accessible symbol on the TTC's "Subway, Light Rail and Streetcar Map"
+    /// (10 December 2026), checked 1 January 2027. The TTC's Easier Access schedule has King and Islington
+    /// finishing in 2027 and Old Mill in 2028. Never used to start, end or change on a step-free trip.
     private static let access: [String: StepFree] = [
-        "Old Mill": .no, "Islington": .no, "King": .unconfirmed, "College": .unconfirmed, "Museum": .unconfirmed,
+        "Old Mill": .no, "Islington": .no, "King": .no,
     ]
 
     init(json: Data) throws {
