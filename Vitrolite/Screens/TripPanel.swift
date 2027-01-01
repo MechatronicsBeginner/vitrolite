@@ -44,6 +44,10 @@ struct TripPanel: View {
                 button("xmark", "Close Trip") { model.shownTrip = nil }
             }
             if !open, !textSize.isAccessibilitySize, !trip.rides.isEmpty { TripBar(trip: trip) }
+            if !open, !alerts.isEmpty {
+                Label("\(alerts.count) TTC alert\(alerts.count == 1 ? "" : "s") on this trip", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Color(uiColor: .warning))
+            }
             if let warning { Label(warning, systemImage: "exclamationmark.triangle").font(.footnote) }
         }
         .contentShape(Rectangle())
@@ -54,6 +58,7 @@ struct TripPanel: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if !alerts.isEmpty { TripAlerts(alerts: alerts) }
             JourneySteps(trip: trip) { step in
                 let places = switch step { case .walk(let walk): walk.path; case .ride(let ride): ride.calls.compactMap(\.coordinate) }
                 if !places.isEmpty { model.move(to: .fit(places)) }
@@ -62,6 +67,8 @@ struct TripPanel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var alerts: [ServiceAlert] { trip.alerts(in: model.allAlerts, now: Date()) }
 
     private var warning: String? {
         model.tripVehiclesMissing ? "Live buses and streetcars for this trip are not available right now." : nil

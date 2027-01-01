@@ -1,8 +1,8 @@
 import SwiftUI
 
 struct PlanScreen: View {
-    private struct Request: Hashable { let from: TripEnd, to: TripEnd, stepFree: Bool, outages: Set<String>, leaving: Date?, attempt: Int }
-    private struct Option: Identifiable { let id: Int, label: String, trip: Journey }
+    private struct Request: Hashable { let from: TripEnd, to: TripEnd, stepFree: Bool, outages: Set<String>, when: When, time: Date?, attempt: Int }
+    private struct Option: Identifiable { let id: String, label: String, trip: Journey, alerts: [ServiceAlert] }
     private enum End: String, Identifiable { case from, to; var id: String { rawValue } }
 
     @Environment(AppModel.self) private var model
@@ -16,9 +16,13 @@ struct PlanScreen: View {
     @State private var closed: SubwayState?
     @State private var avoided: [ServiceAlert] = []
     /// Launching with "-planAt 2027-01-04T08:30:00-05:00" plans for that time, for screenshots.
-    @State private var later = UserDefaults.standard.string(forKey: "planAt") != nil
-    @State private var leaveAt = UserDefaults.standard.string(forKey: "planAt").flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
-    @State private var planned = Date.distantPast
+    /// With "-arriveBy YES" too, it plans to arrive by then.
+    @State private var when: When = UserDefaults.standard.string(forKey: "planAt") == nil ? .now : UserDefaults.standard.bool(forKey: "arriveBy") ? .arrive : .depart
+    @State private var time = UserDefaults.standard.string(forKey: "planAt").flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
+    /// Launching with "-pickTime YES" opens the time sheet, for screenshots.
+    @State private var pickingTime = UserDefaults.standard.bool(forKey: "pickTime")
+    /// Where the trip on screen starts and ends, so that a refresh does not look for the phone again.
+    @State private var ends: (from: TripEnd, to: TripEnd)?
     @State private var attempt = 0
     /// Launching with "-pickEnd YES" opens the picker, also for screenshots.
     @State private var picking: End? = UserDefaults.standard.bool(forKey: "pickEnd") ? .to : nil
@@ -39,12 +43,25 @@ struct PlanScreen: View {
             }
             // "-tripsOnly YES" leaves the form out, to photograph the trips below it.
             if !UserDefaults.standard.bool(forKey: "tripsOnly") { Section {
-                endRow("From", model.origin) { picking = .from }
-                endRow("To", model.destination) { picking = .to }
-                Button("Swap", systemImage: "arrow.up.arrow.down") { (model.origin, model.destination) = (model.destination, model.origin) }
-                Toggle("Leave Later", isOn: $later)
-                if later { DatePicker("Leave At", selection: $leaveAt).environment(\.timeZone, AlertWatch.calendar.timeZone) }
-                Toggle("Step-Free Only", isOn: $model.stepFreeOnly)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        endRow("From", model.origin) { picking = .from }
+                        Divider()
+                        endRow("To", model.destination) { picking = .to }
+                    }
+                    Button { (model.origin, model.destination) = (model.destination, model.origin) } label: {
+                        Image(systemName: "arrow.up.arrow.down").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                            .background(Color(uiColor: .tertiarySystemFill), in: Circle()).contentShape(Circle())
+                    }
+                    .accessibilityLabel("Swap From and To")
+                }
+                .buttonStyle(.borderless) // or a tap anywhere in the row would press all three
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { choices }
+                    VStack(alignment: .leading, spacing: 10) { choices }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
             } footer: {
                 if model.stepFreeOnly { Text("Uses only stations, stops and vehicles the TTC marks as accessible. Sidewalks are not checked, and many streetcar stops are not accessible.") }
             } }
@@ -68,7 +85,7 @@ struct PlanScreen: View {
                 Section("Stations Avoided") { ForEach(avoided) { AlertCard(alert: $0) } }
             }
             // "-faresOnly YES" leaves the trips out, to photograph the fares below them.
-            if !UserDefaults.standard.bool(forKey: "faresOnly") { ForEach(options) { option in JourneyCard(label: option.label, trip: option.trip) } }
+            if !UserDefaults.standard.bool(forKey: "faresOnly") { ForEach(options) { option in JourneyCard(label: option.label, trip: option.trip, alerts: option.alerts) } }
             if options.contains(where: { $0.trip.mostFares > 0 }) { FareSection() }
             if !options.isEmpty { notes }
             let unplaced = model.stepFreeOnly ? model.network.unplacedElevatorOutages(in: model.alerts) : []
@@ -84,89 +101,121 @@ struct PlanScreen: View {
         .sheet(item: $picking) { end in
             EndPicker(title: end == .from ? "From" : "To", end: end == .from ? $model.origin : $model.destination)
         }
-        .onChange(of: later) { if later, leaveAt < Date() { leaveAt = Date() } }
-        // A plan that leaves now goes out of date while the app is away.
-        .onChange(of: scenePhase) { if scenePhase == .active, !later, Date().timeIntervalSince(planned) > 120 { attempt += 1 } }
+        .sheet(isPresented: $pickingTime) { TimeSheet(when: $when, time: $time) }
         // A new outage changes the request, so an open step-free plan is worked out again.
         .task(id: Request(from: model.origin, to: model.destination, stepFree: model.stepFreeOnly,
-                          outages: model.stepFreeOnly ? Set(model.elevatorOutages.keys) : [], leaving: later ? leaveAt : nil, attempt: attempt)) {
+                          outages: model.stepFreeOnly ? Set(model.elevatorOutages.keys) : [], when: when, time: when == .now ? nil : time, attempt: attempt)) {
             planning = true
             await plan()
             if !Task.isCancelled { planning = false }
+            // Live times and countdowns go out of date, so a trip that leaves now is planned again every minute while it is on screen.
+            while when == .now, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled, scenePhase == .active, !options.isEmpty { await plan(again: true) }
+            }
         }
     }
 
-    @ViewBuilder private var notes: some View {
-        let routes = Set(options.flatMap { $0.trip.rides.map(\.route) })
-        let alerts = later ? [] : model.alerts.filter { $0.effect != "Accessibility" && !routes.isDisjoint(with: $0.routes) }
-        if !alerts.isEmpty { Section("Alerts on These Routes") { ForEach(alerts.prefix(6)) { AlertCard(alert: $0) } } }
+    private var notes: some View {
         Section {} footer: {
-            Text("Times marked scheduled come from the TTC timetable and leave out delays, detours and closures. Only the first ride can use live times. Walks are estimates.")
+            Text("Times marked Scheduled come from the TTC timetable and leave out delays, detours and closures. Only the first ride can use live times. Walks and waits are estimates.")
         }
+    }
+
+    @ViewBuilder private var choices: some View {
+        @Bindable var model = model
+        Button { pickingTime = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "clock").accessibilityHidden(true)
+                Text(when == .now ? "Leave Now" : (when == .depart ? "Depart " : "Arrive by ") + Clock.moment(time, now: Date()))
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+            }
+            .frame(minHeight: 30)
+        }
+        .accessibilityHint("Changes when to leave or arrive")
+        Toggle(isOn: $model.stepFreeOnly) { Label("Step-Free", systemImage: "figure.roll").frame(minHeight: 30) }
+            .toggleStyle(.button)
     }
 
     private func endRow(_ label: String, _ end: TripEnd, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
-                Text(label).foregroundStyle(Color.secondary).frame(minWidth: 52, alignment: .leading)
+            SplitRow(alignment: .firstTextBaseline) {
+                Text(label).foregroundStyle(Color.secondary).frame(minWidth: 44, alignment: .leading)
                 Text(end.name).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
-                Spacer()
-                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.secondary)
-            }
+            } trailing: { EmptyView() }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
     }
 
     // MARK: Planning
 
-    private func plan() async {
-        let stepFree = model.stepFreeOnly, leaving = later ? leaveAt : model.now
-        // Live times only fit a trip that leaves now.
-        let isNow = abs(leaving.timeIntervalSinceNow) < 60
-        (options, avoided, message, closed, locationDenied) = ([], [], nil, nil, false)
-        guard model.origin != model.destination else { message = "Pick two different places."; return }
+    /// - Parameter again: keeps what is on screen until there is something newer, and if nothing is found.
+    private func plan(again: Bool = false) async {
+        let stepFree = model.stepFreeOnly, now = Date(), leaving = when == .depart ? time : when == .now ? model.now : now
+        // Live times only fit a trip that leaves now, or has to arrive soon.
+        let isNow = when == .arrive || abs(leaving.timeIntervalSinceNow) < 60
+        func clear() { (options, avoided, message, closed, locationDenied) = ([], [], nil, nil, false) }
         let from: TripEnd, to: TripEnd
-        do { (from, to) = (try await model.located(model.origin), try await model.located(model.destination)) } catch {
-            guard !Task.isCancelled else { return }
-            message = error.localizedDescription
-            locationDenied = error is LocationError
-            return
-        }
-        guard [from, to].allSatisfy({ $0.coordinate.map(AppModel.isInToronto) ?? false }) else {
-            message = "You are outside the Toronto area. Choose a station, stop or address to start from."
-            return
+        if again, let ends { (from, to) = ends } else {
+            clear()
+            ends = nil
+            guard model.origin != model.destination else { message = "Pick two different places."; return }
+            if when == .arrive, time <= now { message = "That time has passed. Choose a later one to arrive by."; return }
+            do { (from, to) = (try await model.located(model.origin), try await model.located(model.destination)) } catch {
+                guard !Task.isCancelled else { return }
+                message = error.localizedDescription
+                locationDenied = error is LocationError
+                return
+            }
+            guard [from, to].allSatisfy({ $0.coordinate.map(AppModel.isInToronto) ?? false }) else {
+                message = "You are outside the Toronto area. Choose a station, stop or address to start from."
+                return
+            }
+            ends = (from, to)
         }
         async let live = isNow ? model.liveTimes(near: from) : nil
         await model.refreshAlerts()
         let times = await live, outages = stepFree ? model.elevatorOutages : [:]
-        let answer = await model.journeys.plan(from: from, to: to, stops: model.stops, at: leaving, stepFree: stepFree, outages: Set(outages.keys), live: times)
+        let answer = await model.journeys.plan(from: from, to: to, stops: model.stops, at: leaving, arriveBy: when == .arrive ? time : nil, stepFree: stepFree, outages: Set(outages.keys), live: times)
         guard !Task.isCancelled else { return }
-        planned = Date()
+        if again {
+            guard case .found(let found, _) = answer, !found.isEmpty else { return }
+            clear()
+        }
         switch answer {
         case .found(let found, let stations):
-            show(found.map { ($0.label, $0.journey) }, avoiding: stations, outages)
+            show(found.map { ($0.label, $0.journey) }, avoiding: stations, outages, first: !again)
             if options.isEmpty {
-                message = stations.isEmpty ? "No \(stepFree ? "step-free " : "")trip was found in the next 6 hours."
+                message = stations.isEmpty ? "No \(stepFree ? "step-free " : "")trip was found " + (when == .arrive ? "that arrives by \(Clock.moment(time, now: now))." : "in the next 6 hours.")
                     : "No step-free trip right now. The TTC reports an elevator problem at \(stations.formatted()). Choose a place nearby, or turn the option off."
             } else if times?.silent == true, options.contains(where: { $0.trip.rides.first?.source == .scheduled }) {
                 message = "Some live times are not answering, so a first ride may be scheduled, not live."
             }
         case .notCovered(let starts):
             let reason = starts.map { "The timetable in this app starts on \(Clock.day($0))." } ?? "The timetable in this app does not cover that day."
-            let hint = starts == nil ? "" : " Use Leave Later to plan from that day on."
-            guard from.kind == .station, to.kind == .station, isNow else {
+            let hint = starts == nil ? "" : " Tap Leave Now to plan from that day on."
+            guard from.kind == .station, to.kind == .station, when == .now, isNow else {
                 message = reason + hint + " Without it, only trips between two stations that leave now can be planned."
                 return
             }
             await planBySubway(from.name, to.name, stepFree, reason)
         case .unreadable:
-            guard from.kind == .station, to.kind == .station, isNow else { message = "The timetable in this app could not be read."; return }
+            guard from.kind == .station, to.kind == .station, when == .now, isNow else { message = "The timetable in this app could not be read."; return }
             await planBySubway(from.name, to.name, stepFree, "The timetable in this app could not be read.")
         }
     }
 
-    private func show(_ found: [(String, Journey)], avoiding stations: [String], _ outages: [String: [ServiceAlert]]) {
-        options = found.enumerated().map { Option(id: $0.offset, label: $0.element.0, trip: $0.element.1) }
+    private func show(_ found: [(String, Journey)], avoiding stations: [String], _ outages: [String: [ServiceAlert]], first isFirst: Bool = true) {
+        // The same routes keep their card, and whether it is open, when new times come in.
+        var routes: [String: Int] = [:]
+        options = found.map { label, trip in
+            let name = trip.rides.map { $0.number + " " + $0.from.code + " " + $0.to.code }.joined(separator: ", ")
+            routes[name, default: 0] += 1
+            return Option(id: name + " \(routes[name]!)", label: label, trip: trip, alerts: trip.alerts(in: model.allAlerts, now: Date()))
+        }
         for alert in stations.flatMap({ outages[$0] ?? [] }) where !avoided.contains(alert) { avoided.append(alert) }
+        guard isFirst else { return }
         // "-showTrip YES" opens the first trip on the map, for screenshots.
         if UserDefaults.standard.bool(forKey: "showTrip"), let first = options.first { model.showOnMap(first.trip) }
         // "-startRide YES" starts the first trip, also for screenshots.
@@ -208,127 +257,45 @@ struct PlanScreen: View {
     }
 }
 
-/// One way to make a trip, step by step.
-struct JourneyCard: View {
-    @Environment(AppModel.self) private var model
-    let label: String
-    let trip: Journey
-    @ScaledMetric private var barHeight: CGFloat = 30
-    @ScaledMetric private var badgeWidth: CGFloat = 46
+/// When a trip leaves or has to arrive.
+enum When: Hashable { case now, depart, arrive }
+
+/// Chooses the time of a trip. Nothing changes until Done, because every change plans the trip again.
+private struct TimeSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var when: When
+    @Binding var time: Date
+    @State private var newWhen: When
+    @State private var newTime: Date
+
+    init(when: Binding<When>, time: Binding<Date>) {
+        (_when, _time) = (when, time)
+        _newWhen = State(wrappedValue: when.wrappedValue)
+        _newTime = State(wrappedValue: max(time.wrappedValue, Date()))
+    }
 
     var body: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                SplitRow(alignment: .firstTextBaseline) {
-                    Text("\(Int(trip.minutes.rounded())) min").font(.largeTitle.weight(.bold))
-                } trailing: {
-                    Text("\(Clock.text(trip.leaves)) to \(Clock.text(trip.arrives))").foregroundStyle(.secondary).monospacedDigit()
+        NavigationStack {
+            List {
+                Picker("When", selection: $newWhen) {
+                    Text("Now").tag(When.now)
+                    Text("Depart At").tag(When.depart)
+                    Text("Arrive By").tag(When.arrive)
                 }
-                if !trip.rides.isEmpty { bar }
-                if let fare = trip.fareText(model.rider) { Text("TTC fare: \(fare)").font(.subheadline) }
-            }
-            .accessibilityElement(children: .combine)
-            ForEach(trip.steps, id: \.self) { step in
-                HStack(alignment: .top, spacing: 12) {
-                    switch step {
-                    case .walk(let walk):
-                        Image(systemName: "figure.walk").foregroundStyle(.secondary).frame(width: badgeWidth).accessibilityHidden(true)
-                        Text(text(walk)).font(.subheadline)
-                    case .ride(let ride):
-                        RouteBadge(ride: ride).frame(width: badgeWidth)
-                        details(ride)
-                    }
+                .pickerStyle(.segmented)
+                if newWhen != .now {
+                    DatePicker(newWhen == .depart ? "Depart At" : "Arrive By", selection: $newTime)
+                        .datePickerStyle(.wheel).labelsHidden()
+                        .environment(\.timeZone, AlertWatch.calendar.timeZone)
                 }
-                .accessibilityElement(children: .combine)
             }
-            Button("Show on Map", systemImage: "map") { model.showOnMap(trip) }
-            if model.companion.canStart(trip) {
-                Button("Tell Me When to Get Off", systemImage: "bell") { model.startRide(trip) }
-            }
-        } header: {
-            Text(label)
-        }
-    }
-
-    private func text(_ walk: Journey.Walk) -> String {
-        let minutes = "about \(max(1, Int((walk.seconds / 60).rounded()))) min"
-        return walk.withinStation ? "Change trains at \(walk.to), \(minutes)" : "Walk \(distanceText(walk.metres)) to \(walk.to), \(minutes)"
-    }
-
-    private func details(_ ride: Journey.Ride) -> some View {
-        let time = Clock.text(ride.from.time), wait = Int(trip.wait(before: ride).rounded())
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(ride.from.name).font(.headline)
-            Text("Toward \(ride.toward)").font(.subheadline)
-            switch ride.source {
-            case .live: timing("\(time), live", "dot.radiowaves.left.and.right").fontWeight(.semibold)
-            case .scheduled: timing("\(time), scheduled", "calendar")
-            case .average: Text("Wait about \(wait) min, the usual average").font(.subheadline)
-            }
-            if ride.branchUnclear {
-                Text("The live time does not say which branch this is. Check that the sign says \(ride.number).").font(.footnote).foregroundStyle(.secondary)
-            }
-            Text("Ride \(ride.stops) stop\(ride.stops == 1 ? "" : "s"), \(max(1, Int(ride.minutes.rounded()))) min, to \(ride.to.name)").font(.subheadline)
-        }
-    }
-
-    private func timing(_ text: String, _ icon: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: icon).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(text)
-        }
-        .font(.subheadline)
-    }
-
-    /// Time drawn to scale: dashed for waiting and walking, solid for riding.
-    private var bar: some View {
-        GeometryReader { space in
-            let scale = (space.size.width - CGFloat(trip.rides.count * 2 + 1) * 2) / max(1, trip.minutes)
-            HStack(spacing: 2) {
-                ForEach(Array(trip.rides.enumerated()), id: \.offset) { i, ride in
-                    let ready = i == 0 ? trip.leaves : trip.rides[i - 1].to.time
-                    gap(scale * ride.from.time.timeIntervalSince(ready) / 60)
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(RouteBadge.fill(ride, model.palette))
-                        .frame(width: max(4, scale * ride.minutes))
-                        .overlay {
-                            Text(ride.number).font(.subheadline.weight(.heavy)).foregroundStyle(RouteBadge.ink(ride, model.palette)).lineLimit(1).minimumScaleFactor(0.5)
-                        }
-                }
-                if let last = trip.rides.last { gap(scale * trip.arrives.timeIntervalSince(last.to.time) / 60) }
+            .navigationTitle("When")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { (when, time) = (newWhen, newTime); dismiss() } }
             }
         }
-        .frame(height: barHeight)
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private func gap(_ width: CGFloat) -> some View {
-        if width > 1 {
-            RoundedRectangle(cornerRadius: 3).strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).frame(width: width)
-        }
-    }
-}
-
-/// The round line number for trains, and the route number in a shape of its own for streetcars and buses.
-struct RouteBadge: View {
-    @Environment(AppModel.self) private var model
-    let ride: Journey.Ride
-
-    static func fill(_ ride: Journey.Ride, _ palette: LinePalette) -> Color {
-        ride.line.map(palette.color) ?? Color(uiColor: Route.isStreetcar(ride.route) ? .streetcar : .bus)
-    }
-    static func ink(_ ride: Journey.Ride, _ palette: LinePalette) -> Color { ride.line.map(palette.textColor) ?? .white }
-
-    var body: some View {
-        if let line = ride.line { LineBullet(line) } else {
-            let streetcar = Route.isStreetcar(ride.route)
-            Text(ride.number)
-                .font(.subheadline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.5)
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, 5).padding(.vertical, 5)
-                .frame(maxWidth: .infinity)
-                .background(Self.fill(ride, model.palette), in: RoundedRectangle(cornerRadius: streetcar ? 14 : 5))
-                .accessibilityLabel("\(streetcar ? "Streetcar" : "Bus") \(ride.number)")
-        }
+        .presentationDetents([.medium, .large])
     }
 }

@@ -5,11 +5,14 @@ enum LocationError: LocalizedError {
     var errorDescription: String? { "Location is turned off for Vitrolite. Allow it in Settings to see the stops around you." }
 }
 
-/// Asks for the phone's location once, only when the person taps the location button.
+/// Finds the phone once at a time. iOS only asks for permission when the person taps something that needs it.
 @MainActor
 final class LocationFinder: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
-    private var waiting: CheckedContinuation<Coordinate, Error>?
+    /// Everyone waiting for the same answer: a plan and the place picker can both want it.
+    private var waiting: [CheckedContinuation<Coordinate, Error>] = []
+    /// Whether looking would show no permission question.
+    var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
 
     override init() {
         super.init()
@@ -18,15 +21,14 @@ final class LocationFinder: NSObject, CLLocationManagerDelegate {
     }
 
     func find() async throws -> Coordinate {
-        finish(.failure(CancellationError()))
-        return try await withCheckedThrowingContinuation { continuation in
-            waiting = continuation
-            proceed()
+        try await withCheckedThrowingContinuation { continuation in
+            waiting.append(continuation)
+            if waiting.count == 1 { proceed() }
         }
     }
 
     private func proceed() {
-        guard waiting != nil else { return }
+        guard !waiting.isEmpty else { return }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
@@ -35,8 +37,9 @@ final class LocationFinder: NSObject, CLLocationManagerDelegate {
     }
 
     private func finish(_ result: Result<Coordinate, Error>) {
-        waiting?.resume(with: result)
-        waiting = nil
+        let answered = waiting
+        waiting = []
+        for continuation in answered { continuation.resume(with: result) }
     }
 
     // CLLocationManager calls back on the thread that created it, which is the main thread.

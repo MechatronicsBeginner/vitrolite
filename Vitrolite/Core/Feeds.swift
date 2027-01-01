@@ -43,7 +43,18 @@ struct ServiceAlert: Identifiable, Hashable, Sendable {
     var effect: String
     var title: String
     var detail: String
+    /// When it applies. Empty means always.
+    var periods: [Period] = []
+    struct Period: Hashable, Sendable {
+        let start: Date
+        /// Nil when the TTC gives no end.
+        let end: Date?
+    }
 
+    /// The TTC's surveys and news, which change nothing about a trip.
+    static let noEffect = "Information"
+
+    func isActive(at time: Date) -> Bool { periods.isEmpty || periods.contains { $0.start <= time && time <= $0.end ?? .distantFuture } }
     func affects(_ line: TransitLine) -> Bool { routes.contains(line.rawValue) }
     /// Subway, LRT or streetcar, as opposed to one of about 200 bus routes.
     var isRail: Bool { routes.contains { TransitLine(rawValue: $0) != nil || Route.isStreetcar($0) } }
@@ -129,23 +140,24 @@ enum GTFSRealtime {
     }
 
     /// Alerts in effect at `now`, in English where there is a choice.
-    static func alerts(_ data: Data, now: Date) throws -> [ServiceAlert] {
+    static func alerts(_ data: Data, now: Date) throws -> [ServiceAlert] { try allAlerts(data).filter { $0.isActive(at: now) } }
+
+    /// Also the ones that have not begun, for planning ahead.
+    static func allAlerts(_ data: Data) throws -> [ServiceAlert] {
         let effects = [1: "No service", 2: "Reduced service", 3: "Delays", 4: "Detour", 5: "Extra service",
-                       6: "Changed service", 9: "Stop moved", 11: "Accessibility"]
-        let clock = Int(now.timeIntervalSince1970)
+                       6: "Changed service", 9: "Stop moved", 10: ServiceAlert.noEffect, 11: "Accessibility"]
         var list: [ServiceAlert] = []
         try entities(data, field: 5) { entity, id in
             var alert = ServiceAlert(id: id, routes: [], effect: "Notice", title: "", detail: "")
-            var periods: [(start: Int, end: Int)] = []
             try entity.forEach { field, value in
                 switch field {
                 case 1:
-                    var start = 0, end = Int.max
+                    var start = 0, end: Int?
                     try value.message?.forEach { f, v in
                         if f == 1 { start = v.int }
                         if f == 2, v.int != 0 { end = v.int }
                     }
-                    periods.append((start, end))
+                    alert.periods.append(.init(start: Date(timeIntervalSince1970: Double(start)), end: end.map { Date(timeIntervalSince1970: Double($0)) }))
                 case 5: try value.message?.forEach { f, v in
                     if f == 2, !alert.routes.contains(v.string) { alert.routes.append(v.string) }
                     if f == 5, !alert.stops.contains(v.string) { alert.stops.append(v.string) }
@@ -156,8 +168,7 @@ enum GTFSRealtime {
                 default: break
                 }
             }
-            let active = periods.isEmpty || periods.contains { $0.start <= clock && clock <= $0.end }
-            if active, !alert.title.isEmpty { list.append(alert) }
+            if !alert.title.isEmpty { list.append(alert) }
         }
         return list
     }

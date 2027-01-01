@@ -67,7 +67,10 @@ final class AppModel {
     private(set) var trackers: [String: TrainTracker] = [:]
     private(set) var vehicles: [Vehicle] = []
     private(set) var bikes: [BikeStation] = []
+    /// The ones that apply now.
     private(set) var alerts: [ServiceAlert] = []
+    /// With the ones that have not begun, for trips later on.
+    private(set) var allAlerts: [ServiceAlert] = []
     private(set) var alertsChecked: Date?
     private(set) var problems: [Feed: String] = [:]
     private(set) var trainsLoaded = false
@@ -110,6 +113,7 @@ final class AppModel {
     var destination: TripEnd { didSet { Store.save(destination, "tripTo") } }
     /// Addresses, kept on this phone only.
     private(set) var savedPlaces: [TripEnd] { didSet { Store.save(savedPlaces, "places") } }
+    /// Addresses, stations and stops chosen for a trip, the newest first. Also only on this phone.
     private(set) var recentPlaces: [TripEnd] { didSet { Store.save(recentPlaces, "recentPlaces") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
     /// Who the fares are for.
@@ -307,7 +311,8 @@ final class AppModel {
 
     private func loadAlerts() async {
         await attempt(.alerts) {
-            alerts = try await client.alerts()
+            allAlerts = try await client.allAlerts()
+            alerts = allAlerts.filter { $0.isActive(at: Date()) }
             alertsChecked = Date()
             lineAlerts.listed(alerts)
         }
@@ -469,7 +474,27 @@ final class AppModel {
         if let i = savedPlaces.firstIndex(of: place) { savedPlaces.remove(at: i) } else { savedPlaces.append(place) }
     }
 
-    func remember(place: TripEnd) { recentPlaces = Array(([place] + recentPlaces.filter { $0 != place }).prefix(8)) }
+    func remember(place: TripEnd) {
+        guard place.kind != .here else { return }
+        recentPlaces = Array(([place] + recentPlaces.filter { ($0.kind, $0.name, $0.code) != (place.kind, place.name, place.code) }).prefix(8))
+    }
+
+    func isSaved(_ end: TripEnd) -> Bool {
+        switch end.kind {
+        case .station: savedStations.contains(end.name)
+        case .stop: savedStops.contains { $0.code == end.code }
+        case .address: savedPlaces.contains(end)
+        case .here: false
+        }
+    }
+
+    /// Where the phone is. Nil if finding out would put up iOS's permission question and `asking` is false.
+    func here(asking: Bool) async throws -> Coordinate? {
+        guard asking || finder.isAllowed else { return nil }
+        let here = try await finder.find()
+        location = here
+        return here
+    }
 
     /// The same end with its position: "here" is looked up, and a stop or station may have moved since it was chosen.
     func located(_ end: TripEnd) async throws -> TripEnd {

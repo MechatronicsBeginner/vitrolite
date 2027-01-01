@@ -15,7 +15,7 @@ struct TripSearch: Sendable {
 
     let board: TripBoard
     let base: Date
-    let start: Int32
+    private(set) var start: Int32
     private let groups: [[Group]]
 
     /// - Parameter days: service days with the number of their period in the board.
@@ -50,6 +50,13 @@ struct TripSearch: Sendable {
             }
             return made
         }
+    }
+
+    /// The same search for someone who leaves later. Trips are only loaded for `span` after the first start.
+    func leaving(at start: Int32) -> TripSearch {
+        var later = self
+        later.start = max(start, self.start)
+        return later
     }
 
     func runs(_ line: Int) -> Bool { !groups[line].isEmpty }

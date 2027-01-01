@@ -103,14 +103,21 @@ jobs:
             end() { printf '<%s>' "$(printf '{"kind":"address","name":"%s","coordinate":{"lat":%s,"lon":%s}}' "$1" "$2" "$3" | xxd -p | tr -d '\n')"; }
             PARK=$(end "High Park" 43.6465 -79.4637) LESLIE=$(end "Leslieville" 43.6626 -79.3357)
             photo "$look-trip-day" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
-            photo "$look-trip-steps" 15 -tab plan -tripsOnly YES -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-steps" 15 -tab plan -tripsOnly YES -expandTrips YES -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-fares" 15 -tab plan -tripsOnly YES -faresOnly YES -rider '<22796f75746822>' -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE" # "youth"
             photo "$look-trip-night" 15 -tab plan -planAt 2027-01-05T03:00:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
             # As if it were that morning, with today's real vehicles: the map shows only those near the time of the trip.
             photo "$look-trip-map-live" 30 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map-open" 20 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripOpen YES -tripFrom "$PARK" -tripTo "$LESLIE"
-            photo "$look-trip-picker" 12 -tab plan -pickEnd YES
+            photo "$look-trip-arrive" 15 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-time" 12 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -pickTime YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            # Route 88 has had a route change since 2024. If the TTC ends it, this picture shows no alert, and needs another route.
+            photo "$look-trip-alert" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$(end "Davisville" 43.6978 -79.3971)" -tripTo "$(end "Leaside" 43.7045 -79.3550)"
+            # Standing in High Park, with permission to know it.
+            xcrun simctl privacy "$PHONE" grant location $APP; xcrun simctl location "$PHONE" set 43.6537,-79.4668
+            RECENT="<$(printf '[{"kind":"station","name":"Pape"},{"kind":"address","name":"Leslieville","coordinate":{"lat":43.6626,"lon":-79.3357}}]' | xxd -p | tr -d '\n')>"
+            photo "$look-trip-picker" 15 -tab plan -pickEnd YES -recentPlaces "$RECENT"
             photo "$look-trip-now" 20 -tab plan -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done

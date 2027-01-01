@@ -344,6 +344,10 @@ final class CoreTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(Contrast.ratio(palette.fillHex(line), palette.textHex(line)), 4.5, "\(palette.label), line \(line.rawValue)")
             }
         }
+        for pair in [Contrast.live, Contrast.warning] {
+            for behind: UInt32 in [0xFFFFFF, 0xF2F2F7] { XCTAssertGreaterThanOrEqual(Contrast.ratio(pair.light, behind), 4.5) }
+            for behind: UInt32 in [0x000000, 0x1C1C1E] { XCTAssertGreaterThanOrEqual(Contrast.ratio(pair.dark, behind), 4.5) }
+        }
         struct Asset: Decodable {
             struct Entry: Decodable { let appearances: [[String: String]]?, color: Value }
             struct Value: Decodable { let components: [String: String] }
