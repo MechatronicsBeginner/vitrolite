@@ -5,7 +5,10 @@ public class UIColor: NSObject, @unchecked Sendable { public init(red: CGFloat, 
 public class UIFont: NSObject { public struct Weight { public static let bold = Weight(), semibold = Weight() }; public class func systemFont(ofSize: CGFloat, weight: Weight) -> UIFont { fatalError() } }
 public extension NSAttributedString.Key { static let font = Self("f"), strokeColor = Self("s"), strokeWidth = Self("w"), foregroundColor = Self("c") }
 public extension NSString { func size(withAttributes: [NSAttributedString.Key: Any]? = nil) -> CGSize { .zero }; func draw(at: CGPoint, withAttributes: [NSAttributedString.Key: Any]? = nil) {} }
-public class UIImage: NSObject {}
+public class UIImage: NSObject { public class Configuration: NSObject {}; public enum SymbolWeight { case semibold, bold }; public enum RenderingMode { case alwaysOriginal }
+  public class SymbolConfiguration: Configuration { public convenience init(pointSize: CGFloat, weight: SymbolWeight) { self.init() } }
+  public override init() {}; public init?(systemName: String, withConfiguration: Configuration?) {}; public var size: CGSize { .zero }
+  public func withTintColor(_ c: UIColor, renderingMode: RenderingMode) -> UIImage { self }; public func draw(at: CGPoint) {} }
 public class CGContext { public func translateBy(x: CGFloat, y: CGFloat) {}; public func rotate(by: CGFloat) {}; public func scaleBy(x: CGFloat, y: CGFloat) {}; public func saveGState() {}; public func restoreGState() {} }
 public class UIGraphicsImageRendererContext { public var cgContext: CGContext { fatalError() } }
 public class UIGraphicsImageRenderer { public init(size: CGSize) {}; public func image(actions: (UIGraphicsImageRendererContext) -> Void) -> UIImage { fatalError() } }

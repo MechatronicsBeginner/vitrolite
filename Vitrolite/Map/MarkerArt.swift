@@ -3,9 +3,10 @@ import UIKit
 /// What a marker looks like. Equal styles share one drawn image.
 enum MarkerStyle: Hashable {
     case station(radius: Int, label: String?, selected: Bool, dark: Bool)
-    case train(line: TransitLine, palette: LinePalette, heading: Int, selected: Bool)
-    case vehicle(route: String, streetcar: Bool, bearing: Int?)
-    case vehicleDot(streetcar: Bool)
+    /// A picture and a line or route number, with a pointer on the edge for direction.
+    case badge(VehicleKind, number: String, fill: UInt32, ink: UInt32, heading: Int?, selected: Bool)
+    /// The same vehicle from further away.
+    case arrowhead(VehicleKind, fill: UInt32, heading: Int?)
     case stop(selected: Bool)
     case bikes(Int)
     case bikeDot(empty: Bool)
@@ -28,9 +29,8 @@ enum MarkerArt {
     private static func make(_ style: MarkerStyle) -> Drawing {
         switch style {
         case .station(let radius, let label, let selected, let dark): station(CGFloat(radius), label, selected, dark)
-        case .train(let line, let palette, let heading, let selected): train(palette.fill(line), heading, selected)
-        case .vehicle(let route, let streetcar, let bearing): vehicle(route, streetcar, bearing)
-        case .vehicleDot(let streetcar): dot(radius: streetcar ? 4 : 3, fill: streetcar ? .streetcar : .trim, size: 28) // 28 points is Apple's smallest tappable size
+        case .badge(let kind, let number, let fill, let ink, let heading, let selected): badge(kind, number, UIColor(hex: fill), UIColor(hex: ink), heading, selected)
+        case .arrowhead(let kind, let fill, let heading): arrowhead(kind, UIColor(hex: fill), heading)
         case .stop(let selected): stop(selected)
         case .bikes(let count): bikes(count)
         case .bikeDot(let empty): dot(radius: 3.5, fill: empty ? .gray : UIColor(hex: 0x1F7A8C), size: 28)
@@ -74,58 +74,80 @@ enum MarkerArt {
         }
     }
 
-    private static func train(_ fill: UIColor, _ heading: Int, _ selected: Bool) -> Drawing {
-        let box: CGFloat = 40, angle = CGFloat(heading) * .pi / 180
-        // Trains keep right, so the two directions never sit on top of each other.
-        return draw(box, box, offset: CGPoint(x: cos(angle) * 5, y: sin(angle) * 5)) { context in
-            context.translateBy(x: box / 2, y: box / 2)
-            context.rotate(by: angle)
-            context.scaleBy(x: selected ? 1.5 : 1, y: selected ? 1.5 : 1)
-            let body = UIBezierPath() // points up, which is north
-            body.move(to: CGPoint(x: -4.5, y: 9))
-            body.addLine(to: CGPoint(x: -4.5, y: -4))
-            body.addQuadCurve(to: CGPoint(x: 0, y: -10), controlPoint: CGPoint(x: -4, y: -10))
-            body.addQuadCurve(to: CGPoint(x: 4.5, y: -4), controlPoint: CGPoint(x: 4, y: -10))
-            body.addLine(to: CGPoint(x: 4.5, y: 9))
-            body.close()
-            body.lineJoinStyle = .round
-            UIColor.white.setStroke()
-            body.lineWidth = 5
-            body.stroke()
-            UIColor.trim.setStroke()
-            body.lineWidth = 2.5
-            body.stroke()
+    /// Trains keep right, so the two directions never sit on top of each other.
+    private static func keepRight(_ kind: VehicleKind, _ heading: Int?, by distance: CGFloat) -> CGPoint {
+        guard kind == .train, let heading else { return .zero }
+        let angle = CGFloat(heading) * .pi / 180
+        return CGPoint(x: cos(angle) * distance, y: sin(angle) * distance)
+    }
+
+    /// A triangle pointing up, which is north, with its tip at `tip` and its base on `base`.
+    private static func triangle(tip: CGFloat, base: CGFloat, half: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: 0, y: tip))
+        path.addLine(to: CGPoint(x: half, y: base))
+        path.addLine(to: CGPoint(x: -half, y: base))
+        path.close()
+        path.lineJoinStyle = .round
+        return path
+    }
+
+    /// The outline goes under every fill, so a badge and its pointer read as one shape.
+    private static func badge(_ kind: VehicleKind, _ number: String, _ fill: UIColor, _ ink: UIColor, _ heading: Int?, _ selected: Bool) -> Drawing {
+        let scale: CGFloat = selected ? 1.35 : 1
+        let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11 * scale, weight: .bold), .foregroundColor: ink]
+        let text = NSString(string: number), size = text.size(withAttributes: attributes)
+        let symbol = UIImage(systemName: kind.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 12 * scale, weight: .semibold))?
+            .withTintColor(ink, renderingMode: .alwaysOriginal)
+        let picture = symbol?.size ?? .zero, gap = 2 * scale, height = 21 * scale
+        let width = picture.width + gap + size.width + 11 * scale
+        let corner = kind == .bus ? 4 * scale : height / 2
+        let box = (width * width + height * height).squareRoot() + 20 * scale, center = CGPoint(x: box / 2, y: box / 2)
+        let arrow = heading.map { heading in
+            let edge = CGFloat(Badge.edge(width: Double(width), height: Double(height), corner: Double(corner), degrees: Double(heading)))
+            return triangle(tip: -edge - 7 * scale, base: -edge + 8 * scale, half: 8.5 * scale) // wide part hidden inside, or it sticks out at corners
+        }
+        return draw(box, box, offset: keepRight(kind, heading, by: height / 2)) { context in
+            let body = UIBezierPath(roundedRect: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height), cornerRadius: corner)
+            func pointer(_ paint: (UIBezierPath) -> Void) {
+                guard let heading, let arrow else { return }
+                context.saveGState()
+                context.translateBy(x: center.x, y: center.y)
+                context.rotate(by: CGFloat(heading) * .pi / 180)
+                paint(arrow)
+                context.restoreGState()
+            }
+            func outline(_ color: UIColor, _ width: CGFloat) {
+                color.setStroke()
+                body.lineWidth = width
+                body.stroke()
+                pointer { $0.lineWidth = width; $0.stroke() }
+            }
+            if kind == .train { outline(.white, 5); outline(.trim, 2.5) } else { outline(.white, 3) }
             fill.setFill()
+            pointer { $0.fill() }
             body.fill()
+            let left = center.x - (picture.width + gap + size.width) / 2
+            symbol?.draw(at: CGPoint(x: left, y: center.y - picture.height / 2))
+            text.draw(at: CGPoint(x: left + picture.width + gap, y: center.y - size.height / 2), withAttributes: attributes)
         }
     }
 
-    private static func vehicle(_ route: String, _ streetcar: Bool, _ bearing: Int?) -> Drawing {
-        let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11, weight: .bold), .foregroundColor: UIColor.white]
-        let text = NSString(string: route), size = text.size(withAttributes: attributes), fill: UIColor = streetcar ? .streetcar : .trim
-        let box = size.width + 30, center = CGPoint(x: box / 2, y: box / 2)
-        return draw(box, box) { context in
-            if let bearing {
-                context.saveGState()
-                context.translateBy(x: center.x, y: center.y)
-                context.rotate(by: CGFloat(bearing) * .pi / 180)
-                let arrow = UIBezierPath()
-                arrow.move(to: CGPoint(x: 0, y: -box / 2 + 1))
-                arrow.addLine(to: CGPoint(x: 6, y: -8))
-                arrow.addLine(to: CGPoint(x: -6, y: -8))
-                arrow.close()
-                fill.setFill()
-                arrow.fill()
-                context.restoreGState()
+    private static func arrowhead(_ kind: VehicleKind, _ fill: UIColor, _ heading: Int?) -> Drawing {
+        let half: CGFloat = kind == .train ? 7 : kind == .streetcar ? 4.5 : 4, box: CGFloat = 32 // never under 28 points, Apple's smallest tappable size
+        guard let heading else { return dot(radius: kind == .bus ? 3 : 4, fill: fill, size: box) }
+        let path = triangle(tip: -half * 1.3, base: half, half: half)
+        return draw(box, box, offset: keepRight(kind, heading, by: 5)) { context in
+            context.translateBy(x: box / 2, y: box / 2)
+            context.rotate(by: CGFloat(heading) * .pi / 180)
+            func outline(_ color: UIColor, _ width: CGFloat) {
+                color.setStroke()
+                path.lineWidth = width
+                path.stroke()
             }
-            let pill = CGRect(x: center.x - size.width / 2 - 5, y: center.y - 8.5, width: size.width + 10, height: 17)
-            let path = UIBezierPath(roundedRect: pill, cornerRadius: streetcar ? 8.5 : 3)
+            if kind == .train { outline(.white, 5); outline(.trim, 2.5) } else { outline(.white, 3) }
             fill.setFill()
             path.fill()
-            path.lineWidth = 1.5
-            UIColor.white.setStroke()
-            path.stroke()
-            text.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2), withAttributes: attributes)
         }
     }
 
