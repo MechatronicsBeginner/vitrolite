@@ -190,6 +190,11 @@ struct StationDepartures: View {
         VStack(alignment: .leading, spacing: 14) {
             if let departures {
                 if let state { SubwayNote(state: state) }
+                // Before the trains, which are hours away.
+                if withNightBuses, let state, state.offersNightBuses, let here = model.network.stations[station] {
+                    NightBuses(near: here, onlyLive: state.opening == nil)
+                    if state.opening != nil { Text("First Trains").font(.headline).accessibilityAddTraits(.isHeader) }
+                }
                 if let scheduled, state?.opening == nil { ScheduledNote(hasTimes: !scheduled.isEmpty) }
                 ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
                     SplitRow {
@@ -204,9 +209,6 @@ struct StationDepartures: View {
                     }
                 }
                 if onBackup, scheduled == nil { BackupNote().foregroundStyle(.secondary) }
-                if withNightBuses, let state, state.offersNightBuses, let here = model.network.stations[station] {
-                    NightBuses(near: here, onlyLive: state.opening == nil)
-                }
             } else {
                 HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
             }
