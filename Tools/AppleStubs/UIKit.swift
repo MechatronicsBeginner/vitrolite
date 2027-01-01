@@ -1,6 +1,6 @@
 @_exported import Foundation
 public class UIColor: NSObject, @unchecked Sendable { public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}
-  public static let white = UIColor(red:0,green:0,blue:0,alpha:0), black = white, gray = white, clear = white
+  public static let white = UIColor(red:0,green:0,blue:0,alpha:0), black = white, gray = white, clear = white, systemBackground = white
   public func setFill() {}; public func setStroke() {} }
 public class UIFont: NSObject { public struct Weight { public static let bold = Weight(), semibold = Weight() }; public class func systemFont(ofSize: CGFloat, weight: Weight) -> UIFont { fatalError() } }
 public extension NSAttributedString.Key { static let font = Self("f"), strokeColor = Self("s"), strokeWidth = Self("w"), foregroundColor = Self("c") }
@@ -23,3 +23,4 @@ public struct Selector { public init(_ s: String) {} }
 @MainActor public class UIGestureRecognizer: NSObject { public enum State { case began, changed, ended }; public var state: State { .began }; public weak var delegate: (any UIGestureRecognizerDelegate)?; public init(target: Any?, action: Selector?) {} }
 public class UIPanGestureRecognizer: UIGestureRecognizer {}
 @MainActor public protocol UIGestureRecognizerDelegate: NSObjectProtocol { func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool }
+@MainActor public class UIApplication { public class var openSettingsURLString: String { "" } }

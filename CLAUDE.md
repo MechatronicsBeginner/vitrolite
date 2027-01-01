@@ -16,6 +16,7 @@
 | Core/Feeds.swift (188), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/TransitClient.swift (215) | every network request, with a short cache |
 | Core/Places.swift (61) | Explore entries |
+| Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (257) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Map/MarkerArt.swift (152) | marker drawing |
@@ -34,7 +35,20 @@
 - Plain words on screen, no jargon. Line numbers always shown, because colour must not carry meaning alone.
 - Using a new Apple API? Add its signature to Tools/AppleStubs, from Apple's documentation, not from memory.
 
+## Apple design (applies to every new screen)
+Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a page's address to read it without JavaScript.
+- Standard SwiftUI controls first. Floating controls use `.floating(in:)`; never glass inside lists or cards.
+- Red text and buttons use the accent colour, never `Color.streetcar`, which is unreadable in dark mode.
+- Text contrast 4.5 or more in light and dark. `testTextColoursMeetApplesContrastMinimum` checks the shared colours.
+- Tap targets 44 points, never under 28. Every icon button has an accessibility label.
+- Details plus a time in one row: use `SplitRow`, so the largest text sizes still fit.
+- Any animation of our own stops when Reduce Motion is on.
+- Title Case for titles, section headers and buttons; sentences for messages. Sheets have a Close or Cancel button, top left.
+- Check `[shots]` in light, dark and large before calling a screen done.
+
 ## Traps already hit
+- A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
+- `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.
 - Two sheets cannot be up at once. Open the second from the first one's `onDismiss`.
 - "4 min" means 4.0 to 4.99. The estimator uses 4.5.

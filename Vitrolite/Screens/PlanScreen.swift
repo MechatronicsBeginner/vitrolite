@@ -11,6 +11,7 @@ struct PlanScreen: View {
     @State private var leaving = Date()
     @State private var attempt = 0
     @State private var picking: End?
+    @ScaledMetric private var barHeight: CGFloat = 30
 
     var body: some View {
         @Bindable var model = model
@@ -19,14 +20,14 @@ struct PlanScreen: View {
                 stationRow("From", model.origin) { picking = .from }
                 stationRow("To", model.destination) { picking = .to }
                 Button("Swap", systemImage: "arrow.up.arrow.down") { (model.origin, model.destination) = (model.destination, model.origin) }
-                Toggle("Step-free only", isOn: $model.stepFreeOnly)
+                Toggle("Step-Free Only", isOn: $model.stepFreeOnly)
             } footer: {
                 Text("Subway and LRT only. Buses and streetcars are on the map, but not in trip plans yet.")
             }
             if let message { Section { Text(message) } }
             ForEach(options) { option in card(option) }
         }
-        .navigationTitle("Plan a trip")
+        .navigationTitle("Plan a Trip")
         .refreshable { attempt += 1 }
         .sheet(item: $picking) { end in
             StationPicker(title: end == .from ? "From" : "To", station: end == .from ? $model.origin : $model.destination)
@@ -37,10 +38,10 @@ struct PlanScreen: View {
     private func stationRow(_ label: String, _ station: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(label).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                Text(label).foregroundStyle(Color.secondary).frame(minWidth: 52, alignment: .leading)
                 Text(station).font(.headline).foregroundStyle(Color.primary)
                 Spacer()
-                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Color.secondary)
             }
         }
     }
@@ -67,7 +68,7 @@ struct PlanScreen: View {
                     }
                 }
             }
-            Button("Show on map", systemImage: "map") { model.showOnMap(trip) }
+            Button("Show on Map", systemImage: "map") { model.showOnMap(trip) }
         } header: {
             Text(option.label)
         }
@@ -89,7 +90,7 @@ struct PlanScreen: View {
                 }
             }
         }
-        .frame(height: 30)
+        .frame(height: barHeight)
         .accessibilityHidden(true)
     }
 

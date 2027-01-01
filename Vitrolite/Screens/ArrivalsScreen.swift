@@ -7,23 +7,31 @@ struct ArrivalsScreen: View {
     @State private var rows: [[Int]?] = []
     @State private var loaded: String?
     @ScaledMetric private var rowHeight: CGFloat = 62
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var outline: Color { Color(uiColor: .outline(dark: colorScheme == .dark)) }
 
     var body: some View {
         @Bindable var model = model
         let patterns = model.network.patterns(on: model.line), pattern = patterns[min(direction, patterns.count - 1)]
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    ForEach(TransitLine.allCases) { line in
-                        Button { model.line = line } label: {
-                            LineBullet(line, size: 46)
-                                .padding(4)
-                                .overlay { if model.line == line { Circle().stroke(.primary, lineWidth: 3) } }
+                // Scrolls sideways only when large text makes the numbers too wide to fit.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(TransitLine.allCases) { line in
+                            Button { model.line = line } label: {
+                                LineBullet(line, size: 46)
+                                    .padding(4)
+                                    .overlay { if model.line == line { Circle().stroke(Color.primary, lineWidth: 3) } }
+                            }
+                            .accessibilityLabel("Line \(line.rawValue), \(line.name)")
+                            .accessibilityAddTraits(model.line == line ? .isSelected : [])
                         }
-                        .accessibilityLabel("Line \(line.rawValue), \(line.name)")
-                        .accessibilityAddTraits(model.line == line ? .isSelected : [])
                     }
+                    .padding(2)
                 }
+                .scrollIndicators(.hidden)
                 Picker("Direction", selection: $direction) {
                     ForEach(patterns.indices, id: \.self) { i in
                         Text("To " + patterns[i].terminus.replacingOccurrences(of: " Metropolitan Centre", with: "")).tag(i)
@@ -57,6 +65,7 @@ struct ArrivalsScreen: View {
         return ZStack(alignment: .topLeading) {
             model.palette.color(pattern.line)
                 .frame(width: 10, height: rowHeight * CGFloat(pattern.stations.count - 1))
+                .overlay { if colorScheme == .dark { Rectangle().stroke(outline, lineWidth: 1) } }
                 .offset(x: 7, y: rowHeight / 2)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
@@ -75,7 +84,7 @@ struct ArrivalsScreen: View {
                             }
                         }
                         .frame(height: rowHeight)
-                        .overlay(alignment: .bottom) { Divider().padding(.leading, 38) }
+                        .overlay(alignment: .bottom) { VStack { Divider() }.padding(.leading, 38) } // the stack keeps it horizontal
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -87,10 +96,10 @@ struct ArrivalsScreen: View {
                         let y = height(train.position(at: clock.date), pattern)
                         RoundedRectangle(cornerRadius: 5)
                             .fill(model.palette.color(pattern.line))
-                            .stroke(Color.trim, lineWidth: 2.5)
+                            .stroke(outline, lineWidth: 2.5)
                             .frame(width: 18, height: 26)
                             .offset(x: 3, y: y - 13)
-                            .animation(.linear(duration: 1), value: y)
+                            .animation(reduceMotion ? nil : .linear(duration: 1), value: y)
                     }
                 }
             }

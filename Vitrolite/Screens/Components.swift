@@ -40,6 +40,40 @@ struct LineBullet: View {
     }
 }
 
+/// Details on the left and times on the right. At the largest text sizes the times move underneath, so neither is squeezed.
+struct SplitRow<Leading: View, Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    var alignment = VerticalAlignment.center
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 12) { leading }
+                trailing
+            }
+        } else {
+            HStack(alignment: alignment, spacing: 12) {
+                leading
+                Spacer(minLength: 8)
+                trailing
+            }
+        }
+    }
+}
+
+extension View {
+    /// The material Apple uses for controls that float over content: Liquid Glass, or a blur before iOS 26.
+    @ViewBuilder func floating<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: shape)
+        } else {
+            background(.regularMaterial, in: shape).shadow(color: .black.opacity(0.2), radius: 4, y: 1)
+        }
+    }
+}
+
 /// "3 min, then 7, 11"
 struct TimesView: View {
     /// Nil when that platform did not answer.
@@ -77,10 +111,10 @@ struct StationDepartures: View {
         VStack(alignment: .leading, spacing: 14) {
             if let departures {
                 ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
-                    HStack(spacing: 12) {
+                    SplitRow {
                         LineBullet(pattern.line)
                         Text("toward \(pattern.terminus)")
-                        Spacer(minLength: 8)
+                    } trailing: {
                         TimesView(minutes: departures[pattern.id] ?? nil)
                     }
                 }
@@ -109,10 +143,10 @@ struct StopArrivals: View {
         VStack(alignment: .leading, spacing: 14) {
             if let arrivals, !arrivals.isEmpty {
                 ForEach(arrivals.prefix(limit), id: \.self) { arrival in
-                    HStack(spacing: 12) {
+                    SplitRow {
                         Text(arrival.route).font(.title3.weight(.bold)).frame(minWidth: 46, alignment: .leading)
                         Text(model.routeNames[arrival.route] ?? "")
-                        Spacer(minLength: 8)
+                    } trailing: {
                         Text(minutesText(arrival.minutes(from: Date()))).font(.title3.weight(.bold)).monospacedDigit()
                     }
                     .accessibilityElement(children: .combine)
@@ -152,6 +186,8 @@ struct TileSign: View {
         .foregroundStyle(text)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+        .padding(.top, 8) // clear of the sheet's grabber
+        .padding(.trailing, 36) // clear of the sheet's close button
         .background {
             ZStack {
                 fill
@@ -175,7 +211,7 @@ struct AlertCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Label(alert.effect, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
-                .font(.subheadline.weight(.bold)).foregroundStyle(Color.streetcar)
+                .font(.subheadline.weight(.bold)).foregroundStyle(Color.accentColor)
             Text(alert.title).font(.subheadline)
         }
         .accessibilityElement(children: .combine)
@@ -204,7 +240,7 @@ struct StationPicker: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(name).foregroundStyle(Color.primary)
-                            if let former = TransitNetwork.formerNames[name] { Text("Formerly \(former)").font(.footnote).foregroundStyle(.secondary) }
+                            if let former = TransitNetwork.formerNames[name] { Text("Formerly \(former)").font(.footnote).foregroundStyle(Color.secondary) }
                         }
                         Spacer()
                         ForEach(model.network.lines(at: name)) { LineBullet($0, size: 24) }

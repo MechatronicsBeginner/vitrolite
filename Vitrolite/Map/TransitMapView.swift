@@ -81,6 +81,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private var drawnPalette: LinePalette?
     private var drawnTrip: Trip?
     private var drawnStreetcars: Bool?
+    private var drawnDark: Bool?
     private var lastCommand: UUID?
     private var clock: Task<Void, Never>?
     private let rank: [String: Int]
@@ -128,7 +129,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
 
     private func move(to target: MapCommand.Target) {
         guard let map else { return }
-        let animated = map.window != nil
+        let animated = map.window != nil && !UIAccessibility.isReduceMotionEnabled
         switch target {
         case .network: show(Array(content.network.stations.values), animated)
         case .downtown: show(["St Clair West", "Dufferin", "Union", "Pape"].compactMap { content.network.stations[$0] }, animated)
@@ -156,12 +157,13 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     // MARK: Lines
 
     private func drawRoutes() {
-        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != content.layers.streetcars else { return }
+        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != content.layers.streetcars || drawnDark != content.dark else { return }
         drawnPalette = content.palette
         drawnTrip = content.trip
         drawnStreetcars = content.layers.streetcars
+        drawnDark = content.dark
         map.removeOverlays(map.overlays)
-        let network = content.network, fade: CGFloat = content.trip == nil ? 1 : 0.25
+        let network = content.network, fade: CGFloat = content.trip == nil ? 1 : 0.25, outline = UIColor.outline(dark: content.dark)
 
         func add(_ places: [Coordinate], _ stroke: UIColor, _ width: CGFloat, _ fade: CGFloat) {
             let points = places.map(\.clLocation)
@@ -176,12 +178,12 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         }
         for pattern in network.patterns where pattern.id.hasSuffix(":0") {
             let places = pattern.stations.compactMap { network.stations[$0] }
-            add(places, .trim, 8, fade)
+            add(places, outline, 8, fade)
             add(places, content.palette.fill(pattern.line), 5.5, fade)
         }
         for leg in content.trip?.legs ?? [] {
             let places = leg.stations.compactMap { network.stations[$0] }
-            add(places, .trim, 12, 1)
+            add(places, outline, 12, 1)
             add(places, content.palette.fill(leg.pattern.line), 8, 1)
         }
     }
@@ -207,7 +209,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
             }
             marker.spoken = spoken
             if marker.coordinate.latitude != place.lat || marker.coordinate.longitude != place.lon {
-                if glide { UIView.animate(withDuration: 1) { marker.coordinate = place.clLocation } } else { marker.coordinate = place.clLocation }
+                if glide, !UIAccessibility.isReduceMotionEnabled { UIView.animate(withDuration: 1) { marker.coordinate = place.clLocation } } else { marker.coordinate = place.clLocation }
             }
             restyle(marker, style)
         }

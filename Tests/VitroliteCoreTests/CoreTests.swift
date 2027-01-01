@@ -242,4 +242,30 @@ final class CoreTests: XCTestCase {
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": nil, "1:1": nil])
     }
+
+    /// Apple's contrast minimum for text up to 17 points, in light mode, dark mode, and with Increase Contrast on.
+    func testTextColoursMeetApplesContrastMinimum() throws {
+        XCTAssertEqual(Contrast.ratio(0x000000, 0xFFFFFF), 21, accuracy: 0.01)
+        for palette in LinePalette.allCases {
+            for line in TransitLine.allCases {
+                XCTAssertGreaterThanOrEqual(Contrast.ratio(palette.fillHex(line), palette.textHex(line)), 4.5, "\(palette.label), line \(line.rawValue)")
+            }
+        }
+        struct Asset: Decodable {
+            struct Entry: Decodable { let appearances: [[String: String]]?, color: Value }
+            struct Value: Decodable { let components: [String: String] }
+            let colors: [Entry]
+        }
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("Vitrolite/Resources/Assets.xcassets/AccentColor.colorset/Contents.json")
+        let entries = try JSONDecoder().decode(Asset.self, from: Data(contentsOf: file)).colors
+        XCTAssertEqual(entries.count, 4)
+        for entry in entries {
+            let looks = (entry.appearances ?? []).compactMap { $0["value"] }
+            let hex = ["red", "green", "blue"].reduce(UInt32(0)) { $0 << 8 | UInt32(((Double(entry.color.components[$1] ?? "") ?? 0) * 255).rounded()) }
+            // The grey and near-black behind grouped lists, which are harder than plain white and black.
+            let behind: UInt32 = looks.contains("dark") ? 0x1C1C1E : 0xF2F2F7
+            XCTAssertGreaterThanOrEqual(Contrast.ratio(hex, behind), looks.contains("high") ? 7 : 4.5, "accent \(looks)")
+        }
+    }
 }

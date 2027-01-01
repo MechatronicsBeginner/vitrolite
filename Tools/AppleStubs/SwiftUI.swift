@@ -17,14 +17,14 @@ public struct Mod: Prim {}
 @propertyWrapper @dynamicMemberLookup public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { self }; public subscript<U>(dynamicMember k: WritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Bindable<T: AnyObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() }; public var projectedValue: Bindable<T> { self }; public subscript<U>(dynamicMember k: ReferenceWritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper public struct ScaledMetric<T: BinaryFloatingPoint> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark } }; public enum ColorScheme { case dark, light }
+public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize { case large; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
 public enum ScenePhase { case active, inactive, background }
 @MainActor public struct DismissAction { nonisolated init() {}; public func callAsFunction() {} }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) {}; public init(_ t: T.Type) where T: AnyObject, T: Observable {}; public var wrappedValue: T { fatalError() } }
 // styles
 public protocol ShapeStyle {}
 public struct AnyS: ShapeStyle { public func opacity(_ d: Double) -> AnyS { self } }
-public struct Color: ShapeStyle, Prim, Hashable { public init(uiColor: UIColor) {}; public static let white = Color(uiColor: .white), black = white, clear = white, primary = white, gray = white; public func opacity(_ d: Double) -> Color { self } }
+public struct Color: ShapeStyle, Prim, Hashable { public init(uiColor: UIColor) {}; public static let white = Color(uiColor: .white), black = white, clear = white, primary = white, secondary = white, accentColor = white, gray = white; public func opacity(_ d: Double) -> Color { self } }
 public struct Hier: ShapeStyle {}; public struct Material: ShapeStyle {}
 public extension ShapeStyle where Self == Color { static var white: Color { .white }; static var black: Color { .black }; static var clear: Color { .clear } }
 public extension ShapeStyle where Self == Hier { static var primary: Hier { .init() }; static var secondary: Hier { .init() } }
@@ -40,7 +40,7 @@ public struct Path { public init(_ r: CGRect) {} }
 public struct GraphicsContext { public struct Shading { public static func color(_ c: Color) -> Shading { .init() } }; public func fill(_ p: Path, with: Shading) {} }
 public struct Canvas: Prim { public init(_ r: @escaping (inout GraphicsContext, CGSize) -> Void) {} }
 public struct Font { public struct Weight { public static let bold = Self(), heavy = Self(), semibold = Self() }; public static let title = Self(), title3 = title, largeTitle = title, headline = title, subheadline = title, footnote = title, body = title; public func weight(_ w: Weight) -> Font { self }; public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { title } }
-public struct Alignment { public static let leading = Self(), top = Self(), topLeading = Self(), bottom = Self(), bottomTrailing = Self(), center = Self() }
+public struct Alignment { public static let leading = Self(), top = Self(), topLeading = Self(), bottom = Self(), bottomTrailing = Self(), topTrailing = Self(), center = Self() }
 public struct HorizontalAlignment { public static let leading = Self(), center = Self(), trailing = Self() }
 public struct VerticalAlignment { public static let top = Self(), center = Self(), firstTextBaseline = Self() }
 public struct Edge { public struct Set: OptionSet { public init(rawValue: Int) { self.rawValue = rawValue }; public let rawValue: Int; public static let all = Set(rawValue: 15), top = Set(rawValue: 1), bottom = Set(rawValue: 2), leading = Set(rawValue: 4), trailing = Set(rawValue: 8), horizontal = Set(rawValue: 12), vertical = Set(rawValue: 3) } }
@@ -60,7 +60,11 @@ public struct HStack<C: View>: Prim { public init(alignment: VerticalAlignment =
 public struct VStack<C: View>: Prim { public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) {} }
 public struct ZStack<C: View>: Prim { public init(alignment: Alignment = .center, @ViewBuilder content: () -> C) {} }
 public struct Group<C: View>: Prim { public init(@ViewBuilder content: () -> C) {} }
-public struct ScrollView<C: View>: Prim { public init(@ViewBuilder content: () -> C) {} }
+public struct ScrollView<C: View>: Prim { public init(_ axes: Axis.Set = .vertical, @ViewBuilder content: () -> C) {} }
+public enum Axis { public struct Set: OptionSet { public init(rawValue: Int) { self.rawValue = rawValue }; public let rawValue: Int; public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) } }
+public struct ScrollIndicatorVisibility { public static let hidden = Self() }
+public struct ToolbarPlacement { public static let tabBar = Self() }
+@available(iOS 26, *) public struct Glass { public static let regular = Self(); public func interactive(_ b: Bool = true) -> Glass { self } }
 public struct NavigationStack<C: View>: Prim { public init(@ViewBuilder root: () -> C) {} }
 public struct TabView<S: Hashable, C: View>: Prim { public init(selection: Binding<S>?, @ViewBuilder content: () -> C) {} }
 public struct ForEach<D: RandomAccessCollection, ID: Hashable, C: View>: Prim { public init(_ d: D, id: KeyPath<D.Element, ID>, @ViewBuilder content: @escaping (D.Element) -> C) {}; public init(_ d: D, @ViewBuilder content: @escaping (D.Element) -> C) where D.Element: Identifiable, ID == D.Element.ID {} }
@@ -92,6 +96,8 @@ public protocol ListStyle {}; public struct PlainListStyle: ListStyle {}; public
 public struct NavigationBarItem { public enum TitleDisplayMode { case inline, large } }
 public struct SearchFieldPlacement { public enum NavigationBarDrawerDisplayMode { case always, automatic }; public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { .init() } }
 public extension View {
+  func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
+  @available(iOS 26, *) func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }
   func task(_ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }; func task<T: Equatable>(id: T, _ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }
   func tabItem<V: View>(@ViewBuilder _ l: () -> V) -> some View { Mod() }; func tag<V: Hashable>(_ v: V) -> some View { Mod() }
@@ -113,3 +119,4 @@ public extension View {
 @MainActor public struct RepContext<R: UIViewRepresentable> { public var coordinator: R.Coordinator { fatalError() } }
 @MainActor public protocol UIViewRepresentable: Prim { associatedtype UIViewType: UIView; associatedtype Coordinator; func makeUIView(context: Context) -> UIViewType; func updateUIView(_ v: UIViewType, context: Context); func makeCoordinator() -> Coordinator; static func dismantleUIView(_ v: UIViewType, coordinator: Coordinator) }
 public extension UIViewRepresentable { typealias Context = RepContext<Self> }
+public struct Link<L: View>: Prim { public init<S: StringProtocol>(_ s: S, destination: URL) where L == Text {} }

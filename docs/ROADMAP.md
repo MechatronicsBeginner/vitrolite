@@ -14,6 +14,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
 | 9 | Alerts for your lines | M | |
 | 10 | Fares | S | needs 7 or 8 |
+| 11 | Match Apple's design guidelines | M | in review; VoiceOver and Reduce Motion need a phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -79,6 +80,12 @@ Without a server, iOS chooses when the app may check in the background, so alert
 
 ## 10. Fares
 - Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.
+
+## 11. Match Apple's design guidelines
+Every screen follows the Human Interface Guidelines. The standing rules are in CLAUDE.md under "Apple design".
+- Readable in light, dark and very large text, shown by simulator screenshots.
+- Left for a real phone: VoiceOver, Reduce Motion, tap comfort, and Increase Contrast.
+- Left for a Mac: a layered Liquid Glass icon, which needs Apple's Icon Composer. Flat dark and tinted icons are in.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.
