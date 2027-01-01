@@ -76,10 +76,28 @@ extension View {
 
 /// "3 min, then 7, 11"
 struct TimesView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     /// Nil when that platform did not answer.
     let minutes: [Int]?
 
     var body: some View {
+        if textSize.isAccessibilitySize, let minutes, let first = minutes.first {
+            // One line at the largest sizes, shrinking before it would run off the screen.
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(minutesText(first)).font(.title3.weight(.bold)).monospacedDigit()
+                if minutes.count > 1 {
+                    Text("then " + minutes.dropFirst().prefix(2).map(String.init).joined(separator: ", "))
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .accessibilityElement(children: .combine)
+        } else {
+            stacked
+        }
+    }
+
+    private var stacked: some View {
         VStack(alignment: .trailing, spacing: 1) {
             if let minutes {
                 if let first = minutes.first {

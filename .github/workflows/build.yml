@@ -53,6 +53,7 @@ jobs:
             xcrun simctl io "$PHONE" screenshot "screens/$name.png"
             sips -Z 1100 "screens/$name.png" > /dev/null
           }
+          photo first-launch 15 -tab map # the first ever launch is the slowest, so it gets its own picture
           for look in light dark large; do
             [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
             [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large

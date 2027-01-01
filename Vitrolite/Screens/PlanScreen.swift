@@ -50,9 +50,9 @@ struct PlanScreen: View {
         let trip = option.trip
         return Section {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
+                SplitRow(alignment: .firstTextBaseline) {
                     Text("\(Int(trip.minutes.rounded())) min").font(.largeTitle.weight(.bold))
-                    Spacer()
+                } trailing: {
                     Text("arrive \(Clock.text(leaving.addingTimeInterval(trip.minutes * 60)))").foregroundStyle(.secondary)
                 }
                 bar(trip)

@@ -118,9 +118,9 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         obeyCommand()
     }
 
-    /// The first move has to wait until the map has a size.
+    /// The first move has to wait until the map has its full size: fitting a sliver of a map zooms far into empty ground.
     private func obeyCommand() {
-        guard let map, map.bounds.width > 0, content.command.id != lastCommand else { return }
+        guard let map, map.bounds.width > 0, map.bounds.height > 300, content.command.id != lastCommand else { return }
         lastCommand = content.command.id
         move(to: content.command.target)
     }

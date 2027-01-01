@@ -76,6 +76,7 @@ struct MapScreen: View {
             Button { model.move(to: .network) } label: { icon("arrow.up.left.and.arrow.down.right", "Show Every Line") }
             Button { Task { await model.findNearby() } } label: { icon("location.fill", "Stops Near Me") }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge) // like the system's bar icons, which stay inside their buttons
         .padding(.trailing, 16).padding(.bottom, 16)
     }
 
@@ -113,6 +114,7 @@ struct SelectionSheet: View {
                     .frame(width: 30, height: 30).background(.regularMaterial, in: Circle())
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .padding(.top, 16).padding(.trailing, 8)
             .accessibilityLabel("Close")
         }

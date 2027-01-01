@@ -17,7 +17,7 @@ public struct Mod: Prim {}
 @propertyWrapper @dynamicMemberLookup public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { self }; public subscript<U>(dynamicMember k: WritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Bindable<T: AnyObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() }; public var projectedValue: Bindable<T> { self }; public subscript<U>(dynamicMember k: ReferenceWritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper public struct ScaledMetric<T: BinaryFloatingPoint> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize { case large; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
+public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize: Int, Comparable { case large, xLarge; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
 public enum ScenePhase { case active, inactive, background }
 @MainActor public struct DismissAction { nonisolated init() {}; public func callAsFunction() {} }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) {}; public init(_ t: T.Type) where T: AnyObject, T: Observable {}; public var wrappedValue: T { fatalError() } }
@@ -96,7 +96,7 @@ public protocol ListStyle {}; public struct PlainListStyle: ListStyle {}; public
 public struct NavigationBarItem { public enum TitleDisplayMode { case inline, large } }
 public struct SearchFieldPlacement { public enum NavigationBarDrawerDisplayMode { case always, automatic }; public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { .init() } }
 public extension View {
-  func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
+  func dynamicTypeSize(_ r: PartialRangeThrough<DynamicTypeSize>) -> some View { Mod() }; func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
   @available(iOS 26, *) func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }
   func task(_ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }; func task<T: Equatable>(id: T, _ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }

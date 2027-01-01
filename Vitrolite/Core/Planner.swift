@@ -79,6 +79,6 @@ struct TripPlanner: Sendable {
     func options(from origin: String, to goal: String, stepFree: Bool, firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
         guard let fast = trip(from: origin, to: goal, stepFree: stepFree, firstWait: firstWait) else { return [] }
         let simple = trip(from: origin, to: goal, stepFree: stepFree, penalty: 60, firstWait: firstWait) ?? fast
-        return simple == fast ? [("Fastest, fewest transfers", fast)] : [("Fastest", fast), ("Fewest transfers", simple)]
+        return simple == fast ? [("Fastest, Fewest Transfers", fast)] : [("Fastest", fast), ("Fewest Transfers", simple)]
     }
 }
