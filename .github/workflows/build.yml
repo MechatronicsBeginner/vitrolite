@@ -47,8 +47,13 @@ jobs:
       - name: Check Siri will find the actions
         run: |
           cd build/Build/Products/Release-iphoneos/Vitrolite.app/Metadata.appintents
-          for action in NextArrivalsIntent ServiceAlertsIntent PlanTripIntent StartTripIntent; do grep -q $action extract.actionsdata; done
-          python3 -c "import json;d=json.load(open('extract.actionsdata'));a=d['actions'];print('::notice::',json.dumps({k:{x:y for x,y in v.items() if 'rotocol' in x or 'ool' in x or 'rait' in x} for k,v in a.items()})[:1500]);print('::notice::shortcuts',len(d.get('autoShortcuts',[])),list(d))"
+          python3 - <<'CHECK'
+          import json
+          found = json.load(open("extract.actionsdata"))
+          for name in ["NextArrivalsIntent", "ServiceAlertsIntent", "PlanTripIntent", "StartTripIntent"]:
+              assert any("ToolIntent" in p for p in found["actions"][name]["systemProtocols"]), name + " is missing from the new Siri"
+          assert len(found["autoShortcuts"]) == 4, "a ready-made phrase is missing"
+          CHECK
       - name: Check iOS will allow background checks
         run: |
           PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
