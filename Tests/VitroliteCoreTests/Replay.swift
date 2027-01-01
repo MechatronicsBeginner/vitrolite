@@ -92,7 +92,7 @@ struct Score {
     var errors: [Double] = []
     /// Minutes the train was behind where we drew it.
     var drawn: [Double] = []
-    /// Same as `errors` for the TTC's own countdown: no estimate built on it can be expected to do much better.
+    /// Same as `errors` for a station's own countdown when it says 4 or 5 minutes, to compare with.
     var countdown: [Double] = []
     /// Counted away from the two ends of the line, where a train is only half visible to us.
     var shown = 0, phantoms = 0, real = 0, missed = 0, swaps = 0
@@ -165,13 +165,27 @@ enum Replay {
 
     /// The whole report: each line as the app is now, then one setting changed at a time.
     static func report(_ log: TrainLog, network: TransitNetwork) -> String {
+        // A direction where no train could be followed has no truth to score against, so it would only blur the totals.
+        let followed = Set(network.patterns.map(\.id).filter { id in !Truth.runs(network.pattern(id)!, log.readings[id] ?? []).isEmpty })
         func all(_ settings: Settings, _ line: TransitLine? = nil) -> Score {
-            network.patterns.filter { line == nil || $0.line == line }.map { score($0, log.readings[$0.id] ?? [], settings) }.reduce(Score(), +)
+            network.patterns.filter { line == nil ? followed.contains($0.id) : $0.line == line }
+                .map { score($0, log.readings[$0.id] ?? [], settings) }.reduce(Score(), +)
         }
         var out = ["Minutes, about 5 minutes ahead. \(log.failures) failed requests."]
         for line in TransitLine.allCases {
             let score = all(Settings(), line)
-            out += ["Line \(line.rawValue)  app        " + score.text, "        countdown  " + Score.summary(score.countdown)]
+            // If few arrivals join up into trains, the scores below them mean little.
+            var trains = 0, joined = 0, arrivals = 0, platforms = 0, frozen = 0
+            for p in network.patterns(on: line) {
+                let readings = log.readings[p.id] ?? [], runs = Truth.runs(p, readings)
+                platforms += p.platforms.count
+                frozen += p.platforms.filter { stop in readings.allSatisfy { $0.next[stop] == readings[0].next[stop] } }.count
+                trains += runs.count
+                joined += runs.reduce(0) { $0 + $1.stops.count }
+                arrivals += p.platforms.dropLast().reduce(0) { $0 + Truth.arrivals(at: $1, in: readings).count }
+            }
+            out.append("Line \(line.rawValue)  \(trains) trains followed, \(joined) of \(arrivals) arrivals, \(frozen) of \(platforms) platforms never changed")
+            out += ["        app        " + score.text, "        countdown  " + Score.summary(score.countdown)]
         }
         out.append("All     as now     " + all(Settings()).text)
         for gain in [0.2, 0.5, 0.7, 1] { out.append("gain \(gain)          " + all(Settings(gain: gain)).text) }

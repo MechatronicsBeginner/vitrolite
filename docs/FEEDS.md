@@ -20,6 +20,13 @@ comes back with empty `nextTrains`, so one left out means "no answer". The app a
 Ask in batches, not one request per platform: the TTC's firewall answers 403 to an address that sends too many requests.
 Seen on 1 January 2027, when one pass over every line was 78 requests. After a 403 the app goes to the official feed. If that fails too, it pauses 15 seconds and tries once more.
 
+**Line 6 is frozen here too.** On 1 January 2027, 32 of its 36 platforms gave exactly the same minutes from 9:41 to 10:12 a.m.,
+batched or asked one at a time. Only Duncanwoods and Finch West moved, and no train could be followed from them. Until it moves, Line 6 times and trains are not real.
+Lines 1, 2, 4 and 5 moved normally. A platform's "0" lasted about a minute, so "0" means 0 to 0.99, like the rest.
+
+**Recording trains**: `Tools/log_trains.py` asks all 234 platforms in 3 requests every 15 seconds. 417 requests in 35 minutes
+were all answered, usually in 1 to 8 seconds; Line 1 is the slowest. About 7.5 KB a minute. Recordings stay as workflow artifacts for 90 days, not in the repo.
+
 **Rail arrivals, official**: listed on the TTC's own feed page, `gtfsrt.ttc.ca`. One entity per train, with the predicted time
 at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 January 2027, a holiday; weekday not checked yet:
 - Lines 1, 2, 4 and 5 are live: predictions moved within a minute. 482 of 483 times were within 1.5 minutes of a `ntas` time,

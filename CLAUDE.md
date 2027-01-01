@@ -5,13 +5,14 @@
 - `Tools/check.sh types` is types only, about 4 seconds. Use it after each edit.
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
   Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
+- `REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording` scores the train positions. Recordings come from the Record trains workflow.
 - TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
 
 ## Map (lines)
 | File | Holds |
 | --- | --- |
 | Core/Network.swift (190) | stations, lines, patterns, stops, step-free list, geometry |
-| Core/Trains.swift (91) | position estimator and tracker |
+| Core/Trains.swift (95) | position estimator and tracker |
 | Core/Planner.swift (100) | trip planner (Dijkstra, rapid transit only) |
 | Core/StopNumbers.swift (63) | which of the TTC's two sets of stop IDs the arrivals feed uses |
 | Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
@@ -27,6 +28,7 @@
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
 | Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
+| Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
