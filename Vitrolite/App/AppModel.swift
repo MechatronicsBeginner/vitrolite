@@ -435,6 +435,8 @@ final class AppModel {
         showsOnlyTrip = true
         tab = .map
         fitTrip()
+        // "-tripLeg YES" moves on to its first walk, for screenshots.
+        if UserDefaults.standard.bool(forKey: "tripLeg"), case .walk(let walk)? = trip.steps.first { move(to: .fit(walk.path)) }
         Task {
             async let trains: Void = loadTrains()
             await loadVehicles()

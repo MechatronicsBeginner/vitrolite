@@ -19,30 +19,32 @@ struct TripPanel: View {
                     details
                     ScrollView { details }
                 }
-                .frame(maxWidth: nil, maxHeight: 300)
+                .frame(maxWidth: nil, maxHeight: textSize.isAccessibilitySize ? 250 : 300)
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26)) // solid, so grey text stays readable over any map
         .shadow(color: .black.opacity(0.2), radius: 8, y: 2)
         .padding(.horizontal, 12).padding(.bottom, 8)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(Int(trip.minutes.rounded())) min").font(.title3.weight(.bold))
-                    Text("\(Clock.text(trip.leaves)) to \(Clock.text(trip.arrives))").font(.subheadline).monospacedDigit()
-                    Text("\(trip.from) to \(trip.to)").font(.subheadline).foregroundStyle(.secondary).lineLimit(open ? nil : 2)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 4) {
+                Text("\(Int(trip.minutes.rounded())) min").font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 button(open ? "chevron.down" : "chevron.up", open ? "Hide Steps" : "Show Steps") { setOpen(!open) }
                 button("xmark", "Close Trip") { model.shownTrip = nil }
             }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Clock.text(trip.leaves)) to \(Clock.text(trip.arrives))").font(.subheadline).monospacedDigit()
+                // At the largest sizes the map needs the room more than an open panel needs its title.
+                if !open || !textSize.isAccessibilitySize {
+                    Text("\(trip.from) to \(trip.to)").font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            .accessibilityElement(children: .combine)
             if !open, !textSize.isAccessibilitySize, !trip.rides.isEmpty { TripBar(trip: trip) }
             if !open, !alerts.isEmpty {
                 Label("\(alerts.count) TTC alert\(alerts.count == 1 ? "" : "s") on this trip", systemImage: "exclamationmark.triangle.fill")

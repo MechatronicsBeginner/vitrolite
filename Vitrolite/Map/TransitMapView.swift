@@ -90,6 +90,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private var drawnFocus: TripFocus?
     private var drawnStreetcars: [StreetcarRoute]?
     private var drawnDark: Bool?
+    private var covered: CGFloat = 0
     private var lastCommand: UUID?
     private var clock: Task<Void, Never>?
     private let rank: [String: Int]
@@ -120,6 +121,8 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     func update(to content: TransitMapView) {
         self.content = content
         guard let map else { return }
+        // Keeps Apple's logo and Legal link above the trip's panel, and centres the map in what is left.
+        if covered != content.covered { covered = content.covered; map.layoutMargins = UIEdgeInsets(top: 0, left: 8, bottom: content.covered, right: 8) }
         if map.showsUserLocation != content.showsLocation { map.showsUserLocation = content.showsLocation }
         drawRoutes()
         drawMarkers()
@@ -153,10 +156,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         guard let map, !places.isEmpty else { return }
         let rect = places.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.clLocation), size: MKMapSize(width: 1, height: 1))) }
         // Leave room for the sheet when something is selected.
-        let covered = content.selection != nil ? map.bounds.height * 0.4 : content.trip != nil ? content.covered + 40 : 40
+        let covered = content.selection != nil ? map.bounds.height * 0.4 : 40
         // A trip's pins have names under them, and the map's buttons are on the right.
-        let side: CGFloat = content.trip == nil ? 30 : 64
-        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 70, left: side, bottom: covered, right: side), animated: animated)
+        let (left, right): (CGFloat, CGFloat) = content.trip == nil ? (30, 30) : (56, 84)
+        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 70, left: left, bottom: covered, right: right), animated: animated)
     }
 
     /// Zoom on the familiar 0 to 20 web map scale.
@@ -257,7 +260,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
         }
         if layers.trains || focus != nil {
             let now = Date()
-            for train in content.trains { if let (place, style) = look(of: train, at: now, zoom) { put(train.selection, place, style, 800, "Line \(train.pattern.prefix(1)) train") } }
+            for train in content.trains { if let (place, style) = look(of: train, at: now, zoom) { put(train.selection, place, style, focus == nil ? 800 : 870, "Line \(train.pattern.prefix(1)) train") } }
         }
         for vehicle in content.vehicles where (focus != nil || (vehicle.isStreetcar ? layers.streetcars : layers.buses && zoom > 11)) && visible(vehicle.coordinate) {
             let kind: VehicleKind = vehicle.isStreetcar ? .streetcar : .bus, fill = vehicle.isStreetcar ? Contrast.streetcar : Contrast.trim
@@ -265,7 +268,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
             let style: MarkerStyle = VehicleKind.showsPicture(zoom: zoom, selected: selected || focus != nil)
                 ? .badge(kind, number: vehicle.route, fill: fill, ink: 0xFFFFFF, heading: heading, selected: selected)
                 : .arrowhead(kind, fill: fill, heading: heading)
-            put(.vehicle(vehicle.id), vehicle.coordinate, style, selected ? 850 : vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
+            put(.vehicle(vehicle.id), vehicle.coordinate, style, focus != nil ? 870 : selected ? 850 : vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
         }
         if focus != nil ? zoom > 13 : zoom > 14.8 && (layers.streetcars || layers.buses) {
             for stop in content.stops where focus?.codes.contains(stop.code) ?? true && visible(stop.coordinate) {

@@ -54,6 +54,8 @@ struct MapScreen: View {
 
     @ViewBuilder private var notice: some View {
         let trains = model.watchesTrains
+        // Another line's trouble is no news for this trip.
+        let stopped = model.focus.map { model.stoppedLines.intersection($0.trip.rides.compactMap(\.line)) } ?? model.stoppedLines
         if let problem = model.problems[.trains], trains || model.focus == nil {
             if model.subway?.opening != nil {
                 nightPill("Train times are not updating. By the timetable, the subway is closed.", "wifi.exclamationmark")
@@ -68,8 +70,8 @@ struct MapScreen: View {
             pill(SubwayNote.missing, "exclamationmark.triangle")
         } else if model.onBackup, trains {
             pill(BackupNote.text, BackupNote.icon)
-        } else if !model.stoppedLines.isEmpty, trains, !model.hidesStoppedNotice {
-            let lines = model.stoppedLines.map(\.rawValue).sorted().formatted()
+        } else if !stopped.isEmpty, trains, !model.hidesStoppedNotice {
+            let lines = stopped.map(\.rawValue).sorted().formatted()
             Button { model.hidesStoppedNotice = true } label: {
                 pill("Line \(lines) trains are not shown. The TTC's live times have stopped changing.", "xmark.circle.fill")
             }
