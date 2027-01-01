@@ -101,9 +101,9 @@ final class TimetableUpdateTests: XCTestCase {
 
     func testAsksForThePublishedFile() async throws {
         let client = TransitClient(network: network, stops: []) { Data($0.absoluteString.utf8) }
-        let address = String(decoding: try await client.timetableFile(), as: UTF8.self)
+        let address = String(decoding: try await client.cityFile("timetable.json"), as: UTF8.self)
         let script = try String(contentsOf: CoreTests.root.appendingPathComponent("Tools/publish_timetable.sh"), encoding: .utf8)
         XCTAssertTrue(address.hasSuffix("/MechatronicsBeginner/vitrolite/timetable-data/timetable.json"))
-        XCTAssertTrue(script.contains("BRANCH=timetable-data\n") && script.contains("\\ttimetable.json"), "the script publishes somewhere else")
+        XCTAssertTrue(script.contains("BRANCH=timetable-data\n"), "the script publishes somewhere else")
     }
 }

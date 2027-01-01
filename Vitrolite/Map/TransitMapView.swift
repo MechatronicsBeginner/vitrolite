@@ -12,6 +12,7 @@ extension Coordinate {
 struct TransitMapView: UIViewRepresentable {
     let network: TransitNetwork
     let stops: [Stop]
+    let streetcars: [StreetcarRoute]
     let trains: [Train]
     let vehicles: [Vehicle]
     let bikes: [BikeStation]
@@ -80,7 +81,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private var markers: [String: TransitAnnotation] = [:]
     private var drawnPalette: LinePalette?
     private var drawnTrip: Trip?
-    private var drawnStreetcars: Bool?
+    private var drawnStreetcars: [StreetcarRoute]?
     private var drawnDark: Bool?
     private var lastCommand: UUID?
     private var clock: Task<Void, Never>?
@@ -157,10 +158,11 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     // MARK: Lines
 
     private func drawRoutes() {
-        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != content.layers.streetcars || drawnDark != content.dark else { return }
+        let streetcars = content.layers.streetcars ? content.streetcars : []
+        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != streetcars || drawnDark != content.dark else { return }
         drawnPalette = content.palette
         drawnTrip = content.trip
-        drawnStreetcars = content.layers.streetcars
+        drawnStreetcars = streetcars
         drawnDark = content.dark
         map.removeOverlays(map.overlays)
         let network = content.network, fade: CGFloat = content.trip == nil ? 1 : 0.25, outline = UIColor.outline(dark: content.dark)
@@ -173,9 +175,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
             line.fade = fade
             map.addOverlay(line, level: .aboveRoads)
         }
-        if content.layers.streetcars {
-            for route in network.streetcars { add(route.path, .streetcar, 2, 0.6 * fade) }
-        }
+        for route in streetcars { add(route.path, .streetcar, 2, 0.6 * fade) }
         for pattern in network.patterns where pattern.id.hasSuffix(":0") {
             let places = pattern.stations.compactMap { network.stations[$0] }
             add(places, outline, 8, fade)

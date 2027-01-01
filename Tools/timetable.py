@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Rebuilds Vitrolite/Resources/timetable.json: subway and LRT departures from the City's official TTC timetable.
+"""Subway and LRT departures (timetable.json) from the City's official TTC timetable. Run by Tools/refresh.py.
 
-    Tools/timetable.py            download the newest timetable, then rebuild
-    Tools/timetable.py FILE.zip   rebuild from a copy already here
-The format is described in docs/FEEDS.md. Stops with an error, and writes nothing, if the data looks wrong.
+The format is described in docs/FEEDS.md. Stops with an error if the data looks wrong.
 """
-import csv, datetime, io, json, pathlib, sys, tempfile, urllib.request, zipfile
+import csv, io, json, pathlib, sys, tempfile, urllib.request, zipfile
 from collections import Counter, defaultdict
 
 PACKAGE = "merged-gtfs-ttc-routes-and-schedules"
@@ -104,17 +102,3 @@ def merge(new, old, today):
     """The City publishes the next timetable before it starts, so the one still running is kept until it ends."""
     return [p for p in old if p["from"] < new["from"] and p["to"] >= today] + [new]
 
-
-if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        result = build(sys.argv[1], "")  # no date, so the app prefers a downloaded copy
-    else:
-        file, published = download()
-        result = build(file.name, published)
-    out = RESOURCES / "timetable.json"
-    old = json.loads(out.read_text())["periods"] if out.exists() else []
-    today = datetime.date.today() - datetime.timedelta(days=1)  # trains after midnight belong to the day before
-    periods = merge(result, old, today.strftime("%Y%m%d"))
-    print("periods", [(p["from"], p["to"]) for p in periods])
-    out.write_text(json.dumps({"source": "City of Toronto Open Data, " + PACKAGE, "periods": periods}, separators=(",", ":"), sort_keys=True) + "\n")
-    print("wrote", out.stat().st_size, "bytes")

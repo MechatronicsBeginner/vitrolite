@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Rebuilds Vitrolite/Resources/night.json, the stops of each Blue Night route, from the City's official TTC timetable.
+"""The stops of each Blue Night route in surface.json, from the City's official TTC timetable. Run by Tools/refresh.py.
 
-    Tools/night.py            download the newest timetable, then rebuild
-    Tools/night.py FILE.zip   rebuild from a copy already here
-Each row is [route, direction, [pole numbers where it can be boarded]]. Stops with an error, and writes nothing, if the data
-looks wrong.
+Each row is [route, direction, [pole numbers where it can be boarded]]. Stops with an error if the data looks wrong.
 """
-import csv, io, json, sys, zipfile
+import csv, io, sys, zipfile
 from collections import defaultdict
-from timetable import RESOURCES, download
 
 
-def build(path):
+def build(path, known):
+    """`known` are the pole numbers of every stop in the same file."""
     z = zipfile.ZipFile(path)
 
     def rows(name):
@@ -31,11 +28,10 @@ def build(path):
         # Nobody can board where a trip ends.
         stops[trips[trip]].update(pole for _, pole, pickup in sorted(visits)[:-1] if pickup != "1")
 
-    known = {row[1] for row in json.loads((RESOURCES / "stops.json").read_text())}
     new = {pole for group in stops.values() for pole in group} - known
-    print(f"routes {len({r for r, _ in stops})} | directions {len(stops)} | boarding places {sum(map(len, stops.values()))} | not in stops.json {len(new)}")
+    print(f"routes {len({r for r, _ in stops})} | directions {len(stops)} | boarding places {sum(map(len, stops.values()))} | unknown stops {len(new)}")
     if new:
-        sys.exit("Rebuild stops.json first, with Tools/stops.py.")
+        sys.exit(f"Night routes use stops that are not listed: {sorted(new)[:20]}")
     ways = defaultdict(set)
     for route, way in stops:
         ways[route].add(way)
@@ -43,10 +39,3 @@ def build(path):
         sys.exit(f"This does not look like the Blue Night network: {dict(ways)}")
     return [[route, way, sorted(stops[route, way], key=int)] for route, way in sorted(stops)]
 
-
-if __name__ == "__main__":
-    file = None if len(sys.argv) > 1 else download()[0]
-    rows = build(file.name if file else sys.argv[1])
-    out = RESOURCES / "night.json"
-    out.write_text("[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n")
-    print("wrote", out.stat().st_size, "bytes")

@@ -1,7 +1,7 @@
-"""python3 Tools/test_timetable.py: checks timetable.py on a tiny invented timetable. Line 4 only ever has five stations."""
+"""python3 Tools/test_timetable.py: checks the scripts behind refresh.py on a tiny invented timetable."""
 import io, json, pathlib, tempfile, unittest, zipfile
 from unittest import mock
-import timetable
+import refresh, timetable, tracks, trips
 
 FILES = {
     "routes.txt": "route_id,route_short_name,route_type\nr4,4,1\nb,4,3\n",
@@ -33,6 +33,36 @@ class TimetableTest(unittest.TestCase):
         self.assertEqual(timetable.merge(new, [old], "20270210"), [old, new])
         self.assertEqual(timetable.merge(new, [old], "20270214"), [new])
         self.assertEqual(timetable.merge(old, [old], "20270110"), [old])
+
+    def test_trips(self):
+        files = {
+            **FILES, "trips.txt": "route_id,service_id,trip_id,trip_headsign,direction_id,wheelchair_accessible\n"
+                                  "b,1,one,East - 7,0,1\nb,1,two,East - 7,0,1\nb,1,late,East - 7,0,1\n",
+            "routes.txt": "route_id,route_short_name,route_type\nb,7,3\n",
+            "stops.txt": "stop_id,stop_code,wheelchair_boarding\n43285,20,2\n10,10,1\n900,77,0\n",
+            "stop_times.txt": "trip_id,stop_sequence,stop_id,arrival_time,departure_time,pickup_type,drop_off_type\n"
+                              + "".join(f"{t},1,10,{h}:00:00,{h}:00:00,0,0\n{t},2,43285,{h}:01:00,{h}:01:00,1,0\n{t},3,900,{h}:03:00,{h}:04:00,0,0\n"
+                                        for t, h in (("one", "08"), ("late", "25"), ("two", "09"))),
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "t.zip"
+            with zipfile.ZipFile(path, "w") as z:
+                for name, text in files.items():
+                    z.writestr(name, text)
+            made = trips.build(path, "2027-01-01", {"900"})
+        # Stops go by the number on the pole, platforms by the City's ID.
+        self.assertEqual((made["stops"], made["access"]), (["10", "20", "900"], "120"))
+        self.assertEqual(made["patterns"], [{"route": "7", "kind": 3, "way": 0, "sign": "East - 7", "access": 1, "stops": [0, 1, 1], "runs": [[60, 120]],
+                                             "trips": {"1": [28800, 0, 3600, 0, 57600, 0]}, "noBoarding": [1]}])
+        self.assertEqual(json.loads(refresh.text("x", [made]))["periods"], [made])
+
+    def test_streetcar_branches(self):
+        main = [(43.65, -79.40), (43.65, -79.39), (43.65, -79.38)]
+        self.assertEqual(tracks.simplify(main), [main[0], main[2]])
+        # The same street the other way adds nothing. A branch starts where it leaves the street.
+        self.assertEqual(tracks.branches(main[::-1], [main]), [])
+        branch = main[:2] + [(43.655, -79.39), (43.66, -79.39)]
+        self.assertEqual(tracks.branches(branch, [main]), [branch[1:]])
 
 
 if __name__ == "__main__":

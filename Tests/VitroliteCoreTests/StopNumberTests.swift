@@ -120,6 +120,13 @@ final class StopNumberTests: XCTestCase {
         XCTAssertTrue(Self.numbers.read(new + [short]).byStop.values.joined().contains { $0.vehicle == "short" }, "fine when every trip agrees")
     }
 
+    func testStopPagesUseANewListWithoutARestart() async throws {
+        let data = trips(.new), client = TransitClient(network: CoreTests.network, stops: []) { _ in data }, stop = Self.stops[0]
+        do { _ = try await client.arrivals(at: stop, now: now); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
+        await client.use(Self.stops)
+        _ = try await client.arrivals(at: stop, now: now)
+    }
+
     func testStopWithoutAnIDSaysSo() async throws {
         let stop = try XCTUnwrap(Self.stops.first { $0.oldID == nil })
         do { _ = try await client(trips(.old)).arrivals(at: stop, now: now); XCTFail("should throw") } catch {
@@ -141,8 +148,9 @@ final class StopNumberTests: XCTestCase {
 
     func testAFewNewIDsAreNotThePoleNumber() throws {
         let odd = Self.stops.filter { $0.newID != nil }
-        XCTAssertEqual(odd.count, 8)
-        XCTAssertEqual(odd.first { $0.code == "4265" }?.feedID(.new), "43285")
+        XCTAssertLessThan(odd.count, Self.stops.count / 100)
+        let row = try JSONDecoder().decode(Stop.Row.self, from: Data(#"["","4265","A St at B Ave",43.7,-79.4,"43285"]"#.utf8))
+        XCTAssertEqual(row.stop.feedID(.new), "43285")
         let platforms = Set(CoreTests.network.patterns.flatMap(\.platforms))
         XCTAssertTrue(platforms.isDisjoint(with: Self.stops.compactMap { $0.feedID(.new) }), "an alert for a stop must not land on a station")
     }

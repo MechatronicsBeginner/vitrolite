@@ -38,7 +38,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
-        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json && test -f night.json
+        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f surface.json && test -f timetable.json && test -f trips.json
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true

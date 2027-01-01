@@ -11,7 +11,7 @@ struct MapScreen: View {
         // The stack keeps the buttons in the safe area while the map runs under the status and tab bars.
         ZStack {
             TransitMapView(
-                network: model.network, stops: model.stops, trains: model.allTrains, vehicles: model.vehicles, bikes: model.bikes,
+                network: model.network, stops: model.stops, streetcars: model.surface.streetcars, trains: model.allTrains, vehicles: model.vehicles, bikes: model.bikes,
                 layers: model.layers, palette: model.palette, selection: model.selection, following: model.following, trip: model.shownTrip,
                 command: model.command, showsLocation: model.location != nil, dark: colorScheme == .dark,
                 onSelect: { model.selection = $0 },
