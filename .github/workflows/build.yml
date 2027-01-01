@@ -3,6 +3,7 @@ on: { push: { branches: [probe-widget-home] } }
 permissions: { contents: read }
 jobs:
   probe:
+    strategy: { fail-fast: false, matrix: { sign: ["CODE_SIGNING_ALLOWED=NO", "CODE_SIGN_IDENTITY=-"] } }
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -10,13 +11,15 @@ jobs:
       - run: |
           mkdir -p /tmp/home
           xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO > /tmp/home/sim.log 2>&1 || { grep error: /tmp/home/sim.log | sort -u | head -30; exit 1; }
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim "${{ matrix.sign }}" > /tmp/home/sim.log 2>&1 || { grep error: /tmp/home/sim.log | sort -u | head -30; exit 1; }
           PHONE=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           xcrun simctl launch "$PHONE" io.github.mechatronicsbeginner.vitrolite; sleep 15
           xcodebuild test -project Probe/Probe.xcodeproj -scheme Probe -destination "id=$PHONE" -derivedDataPath probe CODE_SIGNING_ALLOWED=NO > /tmp/home/test.log 2>&1 || tail -40 /tmp/home/test.log
+          xcrun simctl spawn "$PHONE" log show --last 15m --info --debug --style compact --predicate 'process CONTAINS "VitroliteWidget" OR (process == "chronod" AND eventMessage CONTAINS[c] "vitrolite") OR (eventMessage CONTAINS "vitrolite.widget")' > /tmp/home/system.log || true
+          cp ~/Library/Logs/DiagnosticReports/*itrolite* /tmp/home/ || true
           for f in /tmp/home/*.png; do sips -Z 1100 "$f" > /dev/null; done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: home, path: /tmp/home, retention-days: 7 }
+        with: { name: "home-${{ strategy.job-index }}", path: /tmp/home, retention-days: 7 }
