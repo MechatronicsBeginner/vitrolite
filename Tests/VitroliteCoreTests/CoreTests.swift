@@ -194,8 +194,10 @@ final class CoreTests: XCTestCase {
         _ = await client.departures(at: "Union")
         let asked = await log.count
         XCTAssertEqual(asked, 2, "answers are remembered")
-        let positions = try await client.trainPositions()
+        let positions = try await client.trainPositions(on: network.patterns)
         XCTAssertEqual(positions.count, 10)
+        let all = await log.count
+        XCTAssertLessThan(Double(all) * 60 / TransitClient.trainInterval, 200, "the TTC refuses phones that ask too often")
         let board = await client.board(network.pattern("4:0")!)
         XCTAssertEqual(board, [[2, 7, 12], [2, 7, 12], [2, 7, 12], [2, 7, 12], nil])
         let bikes = try await client.bikes()
@@ -209,7 +211,7 @@ final class CoreTests: XCTestCase {
 
     func testDeadFeedIsReportedNotHidden() async {
         let client = TransitClient(network: network) { _ in throw URLError(.notConnectedToInternet) }
-        do { _ = try await client.trainPositions(); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
+        do { _ = try await client.trainPositions(on: network.patterns); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": nil, "1:1": nil])
     }

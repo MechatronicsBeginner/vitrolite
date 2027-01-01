@@ -93,9 +93,12 @@ final class TransitClient: Sendable {
         return rows
     }
 
-    /// Estimated train positions, by pattern ID.
-    func trainPositions() async throws -> [String: [Double]] {
-        let jobs = network.patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
+    /// Seconds between train updates. The TTC refuses a phone that asks too often (docs/FEEDS.md).
+    static let trainInterval = 30.0
+
+    /// Estimated train positions, by pattern ID, for the directions asked about.
+    func trainPositions(on patterns: [Pattern]) async throws -> [String: [Double]] {
+        let jobs = patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
         let answers = await ask(jobs)
         guard answers.contains(where: { $0.next != nil }) else { throw TransitError.noAnswer }
         return Dictionary(grouping: answers, by: \.pattern.id).mapValues { group in

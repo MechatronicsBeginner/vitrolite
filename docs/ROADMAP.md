@@ -4,7 +4,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 
 | # | Item | Size | Status |
 | --- | --- | --- | --- |
-| 1 | First build on the phone | S | next |
+| 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
 | 2 | Check the estimator against reality | M | |
 | 3 | Live elevator outages | S | |
 | 4 | Home Screen widget | M | |
@@ -20,6 +20,10 @@ Push, fix whatever Apple's compiler rejects, review the screenshots, install thr
 - Mac build green. Installed on the iPhone 16 Pro Max. Every tab opened with live data.
 - Five stations compared with ttc.ca at the same minute; differences written down here.
 - Map stays smooth with buses on at city zoom.
+
+1 January 2027: Apple's compiler accepted the app unchanged, and all five tabs opened in the simulator with live data.
+Saved showed "No answer" because the app sent the TTC too many requests; it now sends fewer (see FEEDS.md).
+Left: TestFlight upload, install, the five-station comparison, and map smoothness on the phone.
 
 ## 2. Check the estimator against reality
 Tests only prove it on perfect trains. Log real predictions on a Linux runner for an hour at rush hour, then replay them.

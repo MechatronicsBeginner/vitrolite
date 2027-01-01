@@ -54,10 +54,13 @@ final class AppModel {
     private(set) var alerts: [ServiceAlert] = []
     private(set) var problems: [Feed: String] = [:]
     private(set) var trainsLoaded = false
+    private var trainsAsked: [String: Date] = [:]
 
     // Navigation
     /// Launching with "-tab plan" opens that tab. The automatic build uses this for screenshots.
-    var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? .map
+    var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? .map {
+        didSet { if tab != oldValue { Task { await loadTrains() } } }
+    }
     var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
     var following: Train.ID?
     var shownTrip: Trip?
@@ -69,7 +72,7 @@ final class AppModel {
     var layers: MapLayers { didSet { Store.save(layers, "layers"); Task { await refreshLayers() } } }
     var savedStations: [String] { didSet { Store.save(savedStations, "stations") } }
     var savedStops: [Stop] { didSet { Store.save(savedStops, "stops") } }
-    var line: TransitLine { didSet { Store.save(line, "line") } }
+    var line: TransitLine { didSet { Store.save(line, "line"); Task { await loadTrains() } } }
     var origin: String { didSet { Store.save(origin, "origin") } }
     var destination: String { didSet { Store.save(destination, "destination") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
@@ -109,7 +112,7 @@ final class AppModel {
     // MARK: Live feeds
 
     func runFeeds() async {
-        async let trains: Void = every(seconds: 20) { await self.loadTrains() }
+        async let trains: Void = every(seconds: TransitClient.trainInterval) { await self.loadTrains() }
         async let vehicles: Void = every(seconds: 15) { await self.loadVehicles() }
         async let others: Void = every(seconds: 60) { await self.loadAlerts(); await self.loadBikes() }
         _ = await (trains, vehicles, others)
@@ -132,14 +135,28 @@ final class AppModel {
         }
     }
 
+    /// Only the trains on screen, and never the same ones twice within 20 seconds.
     private func loadTrains() async {
+        let shown = switch tab {
+        case .map: layers.trains ? network.patterns : []
+        case .arrivals: network.patterns(on: line)
+        default: [Pattern]()
+        }
+        let start = Date()
+        let due = shown.filter { start.timeIntervalSince(trainsAsked[$0.id] ?? .distantPast) > 20 }
+        guard !due.isEmpty else { return }
+        for pattern in due {
+            // Back after a break: old positions would be wrong, so show none until new ones arrive.
+            if start.timeIntervalSince(trainsAsked[pattern.id] ?? start) > 90 { trackers[pattern.id] = nil }
+            trainsAsked[pattern.id] = start
+        }
         await attempt(.trains) {
-            let positions = try await client.trainPositions()
+            let positions = try await client.trainPositions(on: due)
             let now = Date()
-            for pattern in network.patterns {
+            for pattern in due {
                 trackers[pattern.id, default: TrainTracker()].update(pattern: pattern, measured: positions[pattern.id] ?? [], now: now)
             }
-            trainsLoaded = true
+            trainsLoaded = trainsAsked.count == network.patterns.count
         }
     }
 
@@ -158,6 +175,7 @@ final class AppModel {
     }
 
     private func refreshLayers() async {
+        await loadTrains()
         if layers.bikes, bikes.isEmpty { await loadBikes() }
         if layers.streetcars || layers.buses, vehicles.isEmpty { await loadVehicles() }
     }
