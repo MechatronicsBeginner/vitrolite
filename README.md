@@ -1,7 +1,7 @@
 # Vitrolite
 
 Live Toronto transit for iPhone and iPad, in Swift: subway and LRT trains, streetcars, buses and Bike Share.
-SwiftUI screens, Apple Maps, no third-party code, no server, no API key. iOS 27 or newer.
+SwiftUI screens, Apple Maps, no third-party code, no server, no API key. iOS 27 or newer. Answers Siri, Shortcuts and Spotlight.
 Named after the glass tile in the original 1954 subway stations.
 
 ## What it does
