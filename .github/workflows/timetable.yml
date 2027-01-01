@@ -2,7 +2,7 @@
 # every test, publish them on the timetable-data branch, which the app downloads from. The City can post a new timetable only
 # three days ahead, so weekly is too slow.
 # On Mondays: also open a pull request, so that the copies inside the app are recent.
-# A push to another branch only tries it out, and keeps the result as an artifact. With [data] in the message, it also commits the
+# A push to another branch only tries it out, and keeps the result as an artifact. With [data] in the message, or run from the Actions tab, it also commits the
 # files to that branch: needed after changing a script or a format, because the City's server cannot be reached from everywhere.
 name: Timetable
 on:
@@ -53,7 +53,7 @@ jobs:
       - run: bash Tools/publish_timetable.sh $FILES
   commit:
     needs: rebuild
-    if: github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[data]')
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[data]'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
