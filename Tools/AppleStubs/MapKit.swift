@@ -9,7 +9,7 @@ public protocol MKAnnotation: NSObjectProtocol { var coordinate: CLLocationCoord
 public protocol MKOverlay: MKAnnotation {}
 open class MKPolyline: NSObject, MKOverlay { open var coordinate: CLLocationCoordinate2D { fatalError() }; public override required init() {}; public convenience init(coordinates: UnsafePointer<CLLocationCoordinate2D>, count: Int) { self.init() } }
 public class MKOverlayRenderer: NSObject { public init(overlay: any MKOverlay) {}; public var alpha: CGFloat = 1 }
-public class MKPolylineRenderer: MKOverlayRenderer { public init(polyline: MKPolyline) { super.init(overlay: polyline) }; public var strokeColor: UIColor?; public var lineWidth: CGFloat = 1; public var lineCap = CGLineCap.round; public var lineJoin = CGLineJoin.round }
+public class MKPolylineRenderer: MKOverlayRenderer { public init(polyline: MKPolyline) { super.init(overlay: polyline) }; public var strokeColor: UIColor?; public var lineWidth: CGFloat = 1; public var lineCap = CGLineCap.round; public var lineJoin = CGLineJoin.round; public var lineDashPattern: [NSNumber]? }
 public enum MKOverlayLevel { case aboveRoads, aboveLabels }
 public class MKMapConfiguration: NSObject {}
 public struct MKPointOfInterestFilter { public static let excludingAll = Self() }

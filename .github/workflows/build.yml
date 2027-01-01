@@ -107,6 +107,9 @@ jobs:
             photo "$look-trip-fares" 15 -tab plan -tripsOnly YES -faresOnly YES -rider '<22796f75746822>' -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE" # "youth"
             photo "$look-trip-night" 15 -tab plan -planAt 2027-01-05T03:00:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            # As if it were that morning, with today's real vehicles: the map shows only those near the time of the trip.
+            photo "$look-trip-map-live" 30 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-map-open" 20 -tab plan -planAt 2027-01-04T08:30:00-05:00 -timetableAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripOpen YES -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-picker" 12 -tab plan -pickEnd YES
             photo "$look-trip-now" 20 -tab plan -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"

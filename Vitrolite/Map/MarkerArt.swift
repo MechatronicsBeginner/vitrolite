@@ -10,6 +10,7 @@ enum MarkerStyle: Hashable {
     case stop(selected: Bool)
     case bikes(Int)
     case bikeDot(empty: Bool)
+    case tripPoint(TripFocus.Point.Kind, label: String?, dark: Bool)
 }
 
 /// Draws and remembers marker images.
@@ -32,6 +33,7 @@ enum MarkerArt {
         case .badge(let kind, let number, let fill, let ink, let heading, let selected): badge(kind, number, UIColor(hex: fill), UIColor(hex: ink), heading, selected)
         case .arrowhead(let kind, let fill, let heading): arrowhead(kind, UIColor(hex: fill), heading)
         case .stop(let selected): stop(selected)
+        case .tripPoint(let kind, let label, let dark): tripPoint(kind, label, dark)
         case .bikes(let count): bikes(count)
         case .bikeDot(let empty): dot(radius: 3.5, fill: empty ? .gray : UIColor(hex: 0x1F7A8C), size: 28)
         }
@@ -69,6 +71,35 @@ enum MarkerArt {
         return draw(width, box, offset: CGPoint(x: width / 2 - center.x, y: 0)) { _ in
             circle(center, r, fill: .white, stroke: .trim, width: selected ? 5 : 2)
             let at = CGPoint(x: left, y: (box - size.height) / 2)
+            text.draw(at: at, withAttributes: halo)
+            text.draw(at: at, withAttributes: ink)
+        }
+    }
+
+    /// A planned trip's start, changes and end. Each has its own shape and picture, so they do not differ by colour alone.
+    private static func tripPoint(_ kind: TripFocus.Point.Kind, _ label: String?, _ dark: Bool) -> Drawing {
+        let picture: String? = switch kind {
+        case .start: "figure.walk"
+        case .change: "arrow.left.arrow.right"
+        case .end: "flag.checkered"
+        case .board, .leave: nil
+        }
+        let radius: CGFloat = picture == nil ? 6 : kind == .change ? 11 : 15, filled = kind == .end
+        let font = UIFont.systemFont(ofSize: picture == nil ? 13 : 15, weight: .bold)
+        let halo: [NSAttributedString.Key: Any] = [.font: font, .strokeColor: dark ? UIColor.black : UIColor.white, .strokeWidth: 30, .foregroundColor: UIColor.clear]
+        let ink: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: dark ? UIColor.white : UIColor.trim]
+        let text = NSString(string: label ?? ""), size = label == nil ? .zero : text.size(withAttributes: ink)
+        // The mark stays in the middle of the image. Names go under the two ends and over the changes, which keeps them apart.
+        let half = max(radius + 4, 16) + size.height + 2, above = kind == .change || kind == .board
+        let width = max(size.width + 8, 36), center = CGPoint(x: width / 2, y: half)
+        return draw(width, half * 2) { _ in
+            circle(center, radius + 1.5, fill: .white, stroke: .white, width: 3)
+            circle(center, radius, fill: filled ? .trim : .white, stroke: .trim, width: 2.5)
+            if let picture, let symbol = UIImage(systemName: picture, withConfiguration: UIImage.SymbolConfiguration(pointSize: radius * 1.05, weight: .bold))?
+                .withTintColor(filled ? .white : .trim, renderingMode: .alwaysOriginal) {
+                symbol.draw(at: CGPoint(x: center.x - symbol.size.width / 2, y: center.y - symbol.size.height / 2))
+            }
+            let at = CGPoint(x: (width - size.width) / 2, y: above ? center.y - radius - 4 - size.height : center.y + radius + 4)
             text.draw(at: at, withAttributes: halo)
             text.draw(at: at, withAttributes: ink)
         }

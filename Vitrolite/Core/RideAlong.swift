@@ -257,7 +257,7 @@ struct RideAlong: Hashable, Codable, Sendable {
     }
 
     /// The vehicle's predictions at the stops of this ride. Nil if it goes another way, because the feed does not name the branch.
-    private static func calls(of trip: SurfaceTrip, on ride: Journey.Ride) -> [(stop: Int, time: Date)]? {
+    static func calls(of trip: SurfaceTrip, on ride: Journey.Ride) -> [(stop: Int, time: Date)]? {
         var found: [(stop: Int, time: Date)] = []
         for call in trip.calls {
             let from = found.last.map { $0.stop + 1 } ?? 0

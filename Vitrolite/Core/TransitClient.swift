@@ -249,6 +249,12 @@ final class TransitClient: Sendable {
         return (stopNumbers, try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) })
     }
 
+    /// Every bus and streetcar with the stops ahead of it. Nil if that is not known now.
+    func surfaceTrips() async -> [SurfaceTrip]? {
+        guard let (_, times) = try? await surfaceTimes(), times.ids != nil else { return nil }
+        return times.trips
+    }
+
     /// What is coming, for the first ride of a planned trip that can start at any of these stations. Nil for a source that did not answer.
     func liveTimes(near stations: [String]) async -> (trips: [SurfaceTrip]?, trains: [String: [Int]]?) {
         async let surface = surfaceTimes()
