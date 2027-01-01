@@ -103,7 +103,7 @@ def merge(new, old, today):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
-        result = build(sys.argv[1], "unknown")
+        result = build(sys.argv[1], "")  # no date, so the app prefers a downloaded copy
     else:
         file, published = download()
         result = build(file.name, published)
