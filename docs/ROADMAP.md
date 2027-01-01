@@ -212,7 +212,8 @@ From peter's design review of 1 January 2027.
   feed does not say which timetable trip a vehicle is on, so lateness would be a guess.
 - Alerts for a trip's routes sit on its card in the TTC's own words, also ones that begin before a later trip. Surveys are left out.
 - The place picker goes from here, saved and recent to what is nearby. Walks are estimates.
-- Left: avoiding a chosen line.
+- Avoid Lines keeps a trip off any subway, LRT or streetcar line, and off a streetcar's Blue Night route. It is not remembered after the
+  app closes, because a forgotten filter would quietly make every trip worse. Bus routes cannot be avoided yet.
 
 ## 18. Map focused on a planned trip
 - Other lines fade to 15%. Other stations, stops and vehicles are hidden. "Only This Trip" in the layer menu brings them back.

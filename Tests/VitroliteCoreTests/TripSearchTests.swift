@@ -50,13 +50,15 @@ final class TripSearchTests: XCTestCase {
                 let here = Coordinate(lat: place.lat + .random(in: -0.003...0.003, using: &random), lon: place.lon + .random(in: -0.003...0.003, using: &random))
                 return JourneyPlanner.approaches(TripEnd(kind: .address, name: "", coordinate: here), here, on: board)
             }
+            // Every third trip stays off two lines that many others use.
+            let avoiding: Set<String> = n.isMultiple(of: 3) ? ["1", "504"] : []
             let from = end(), to = end(), usable = n.isMultiple(of: 2) ? nil : board.places.map(\.stepFree), began = Date()
-            let search = TripSearch(board, days: days, at: now), paths = search.paths(from: from, to: to, usable: usable, stepFree: usable != nil)
+            let search = TripSearch(board, days: days, at: now, avoiding: avoiding), paths = search.paths(from: from, to: to, usable: usable, stepFree: usable != nil)
             let took = Date().timeIntervalSince(began)
             slowest = max(slowest, took); total += took
 
             var trips: [(line: Int, start: Int32, run: Int32)] = []
-            for (k, line) in board.lines.enumerated() {
+            for (k, line) in board.lines.enumerated() where !avoiding.contains(line.route) {
                 for (_, day) in days {
                     for (service, list) in line.trips where day.services.contains(service) {
                         for trip in list {

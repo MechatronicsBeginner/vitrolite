@@ -122,6 +122,9 @@ final class AppModel {
     /// Addresses, stations and stops chosen for a trip, the newest first. Also only on this phone.
     private(set) var recentPlaces: [TripEnd] { didSet { Store.save(recentPlaces, "recentPlaces") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
+    /// Not remembered between launches: a line is avoided for today's reason, and a forgotten filter would quietly make every trip worse.
+    /// Launching with "-avoid 1,501" sets it, for screenshots.
+    var avoidedLines = AvoidedLines(chosen: Set((UserDefaults.standard.string(forKey: "avoid") ?? "").split(separator: ",").map(String.init)))
     /// Who the fares are for.
     var rider: Rider { didSet { Store.save(rider, "rider") } }
     var palette: LinePalette { didSet { Store.save(palette, "palette") } }

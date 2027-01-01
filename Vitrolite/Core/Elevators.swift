@@ -55,10 +55,10 @@ extension TripPlanner {
 
     /// Step-free trips that do not board, leave or change at a station with an elevator out, and the
     /// stations that were ruled out on the way: only those a trip would otherwise have used.
-    func stepFreeOptions(from origin: String, to goal: String, outages: Set<String>, firstWait: [String: Double]?) -> (options: [Option], avoided: [String]) {
+    func stepFreeOptions(from origin: String, to goal: String, outages: Set<String>, without lines: Set<TransitLine> = [], firstWait: [String: Double]?) -> (options: [Option], avoided: [String]) {
         var avoided: Set<String> = []
         while true {
-            let found = options(from: origin, to: goal, stepFree: true, avoiding: avoided, firstWait: firstWait)
+            let found = options(from: origin, to: goal, stepFree: true, avoiding: avoided, without: lines, firstWait: firstWait)
             let blocked = Set(found.flatMap { $0.trip.legs.flatMap { [$0.from, $0.to] } }).intersection(outages)
             if blocked.isEmpty { return (found, avoided.sorted()) }
             avoided.formUnion(blocked)

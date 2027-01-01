@@ -126,14 +126,6 @@ private struct DaysScreen: View {
     }
 }
 
-private extension Set {
-    /// Membership as an on and off value, for a switch.
-    subscript(member: Element) -> Bool {
-        get { contains(member) }
-        set { if newValue { insert(member) } else { remove(member) } }
-    }
-}
-
 private extension Int {
     /// Minutes after midnight, as the date a time picker wants. Which day does not matter, except that its clocks must not change.
     var clock: Date {

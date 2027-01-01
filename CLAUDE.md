@@ -19,6 +19,7 @@
 | Core/TripSearch.swift (355) | the RAPTOR search, which vehicles to catch, and live vehicles matched to the timetable (`LiveStart`) |
 | Core/TripBoard.swift (143) | the timetable ready for searching, and walks between stops |
 | Core/Journey.swift (117) | a planned trip: walks and rides with every stop and time; `TripEnd` is where it starts or ends |
+| Core/AvoidedLines.swift (36) | lines a trip may not use, and the words for them |
 | Core/TripLook.swift (150) | what a trip card says: waits, bus bays, countdown, alerts for a trip, and places near someone |
 | Core/TripFocus.swift (135) | what the map shows for one trip: marked places, its own stops, and which trains and buses matter |
 | Core/Fares.swift (88), Screens/FareSection.swift | TTC prices with the date checked, and how many fares a trip can cost |

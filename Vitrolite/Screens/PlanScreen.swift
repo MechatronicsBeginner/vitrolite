@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct PlanScreen: View {
-    private struct Request: Hashable { let from: TripEnd, to: TripEnd, stepFree: Bool, outages: Set<String>, when: When, time: Date?, attempt: Int }
+    private struct Request: Hashable { let from: TripEnd, to: TripEnd, stepFree: Bool, outages: Set<String>, avoiding: AvoidedLines, when: When, time: Date?, attempt: Int }
     private struct Option: Identifiable { let id: String, label: String, trip: Journey, alerts: [ServiceAlert] }
     private enum End: String, Identifiable { case from, to; var id: String { rawValue } }
 
@@ -22,6 +22,8 @@ struct PlanScreen: View {
     @State private var time = UserDefaults.standard.string(forKey: "planAt").flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
     /// Launching with "-pickTime YES" opens the time sheet, for screenshots.
     @State private var pickingTime = UserDefaults.standard.bool(forKey: "pickTime")
+    /// Launching with "-pickLines YES" opens the lines to avoid, for screenshots.
+    @State private var pickingLines = UserDefaults.standard.bool(forKey: "pickLines")
     @ScaledMetric private var endLabel: CGFloat = 44
     /// Where the trip on screen starts and ends, so that a refresh does not look for the phone again.
     @State private var ends: (from: TripEnd, to: TripEnd)?
@@ -59,9 +61,9 @@ struct PlanScreen: View {
                     .accessibilityLabel("Swap From and To")
                 }
                 .buttonStyle(.borderless) // or a tap anywhere in the row would press all three
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { choices }
-                    VStack(alignment: .leading, spacing: 10) { choices }
+                Group {
+                    // Each on its own row at the largest sizes, where a date has to break into lines.
+                    if textSize.isAccessibilitySize { VStack(alignment: .leading, spacing: 10) { choices } } else { WrappingRow { choices } }
                 }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
@@ -106,9 +108,10 @@ struct PlanScreen: View {
             EndPicker(title: end == .from ? "From" : "To", end: end == .from ? $model.origin : $model.destination)
         }
         .sheet(isPresented: $pickingTime) { TimeSheet(when: $when, time: $time) }
+        .sheet(isPresented: $pickingLines) { AvoidSheet(lines: $model.avoidedLines) }
         // A new outage changes the request, so an open step-free plan is worked out again.
         .task(id: Request(from: model.origin, to: model.destination, stepFree: model.stepFreeOnly,
-                          outages: model.stepFreeOnly ? Set(model.elevatorOutages.keys) : [], when: when, time: when == .now ? nil : time, attempt: attempt)) {
+                          outages: model.stepFreeOnly ? Set(model.elevatorOutages.keys) : [], avoiding: model.avoidedLines, when: when, time: when == .now ? nil : time, attempt: attempt)) {
             planning = true
             await plan()
             if !Task.isCancelled { planning = false }
@@ -144,6 +147,14 @@ struct PlanScreen: View {
             HStack(spacing: 6) { Image(systemName: "figure.roll").accessibilityHidden(true); Text("Step-Free").fixedSize() }.frame(minHeight: 30)
         }
             .toggleStyle(.button)
+        // Looks like the switch beside it, filled while it is on, but a tap opens the list.
+        Toggle(isOn: Binding(get: { !model.avoidedLines.isEmpty }, set: { _ in pickingLines = true })) {
+            Text(model.avoidedLines.title).fixedSize().frame(minHeight: 30)
+        }
+        .toggleStyle(.button)
+        .accessibilityRepresentation {
+            Button(model.avoidedLines.title) { pickingLines = true }.accessibilityHint("Chooses lines your trip will not use")
+        }
     }
 
     private func endRow(_ label: String, _ end: TripEnd, _ action: @escaping () -> Void) -> some View {
@@ -161,7 +172,7 @@ struct PlanScreen: View {
 
     /// - Parameter again: keeps what is on screen until there is something newer, and if nothing is found.
     private func plan(again: Bool = false) async {
-        let stepFree = model.stepFreeOnly, now = Date(), leaving = when == .depart ? time : when == .now ? model.now : now
+        let stepFree = model.stepFreeOnly, avoiding = model.avoidedLines, now = Date(), leaving = when == .depart ? time : when == .now ? model.now : now
         // Live times only fit a trip that leaves now, or has to arrive soon.
         let isNow = when == .arrive || abs(leaving.timeIntervalSinceNow) < 60
         func clear() { (options, avoided, message, closed, locationDenied) = ([], [], nil, nil, false) }
@@ -186,7 +197,7 @@ struct PlanScreen: View {
         async let live = isNow ? model.liveTimes(near: from) : nil
         await model.refreshAlerts()
         let times = await live, outages = stepFree ? model.elevatorOutages : [:]
-        let answer = await model.journeys.plan(from: from, to: to, stops: model.stops, at: leaving, arriveBy: when == .arrive ? time : nil, stepFree: stepFree, outages: Set(outages.keys), live: times)
+        let answer = await model.journeys.plan(from: from, to: to, stops: model.stops, at: leaving, arriveBy: when == .arrive ? time : nil, stepFree: stepFree, outages: Set(outages.keys), avoiding: avoiding.routes, live: times)
         guard !Task.isCancelled else { return }
         if again {
             if case .found(let found, _) = answer {
@@ -198,7 +209,7 @@ struct PlanScreen: View {
         case .found(let found, let stations):
             show(found.map { ($0.label, $0.journey) }, avoiding: stations, outages, first: !again)
             if options.isEmpty {
-                message = stations.isEmpty ? "No \(stepFree ? "step-free " : "")trip was found " + (when == .arrive ? "that arrives by \(Clock.moment(time, now: now))." : "in the next 6 hours.")
+                message = stations.isEmpty ? "No \(stepFree ? "step-free " : "")trip\(avoiding.without) was found " + (when == .arrive ? "that arrives by \(Clock.moment(time, now: now))." : "in the next 6 hours.")
                     : "No step-free trip right now. The TTC reports an elevator problem at \(stations.formatted()). Choose a place nearby, or turn the option off."
             } else if times?.silent == true, options.contains(where: { $0.trip.rides.first?.source == .scheduled }) {
                 message = "Some live times are not answering, so a first ride may be scheduled, not live."
@@ -258,14 +269,14 @@ struct PlanScreen: View {
             }
         }
         let now = Date(), outages = stepFree ? model.elevatorOutages : [:]
-        let found = stepFree ? model.planner.stepFreeOptions(from: from, to: to, outages: Set(outages.keys), firstWait: waits)
-            : (options: model.planner.options(from: from, to: to, stepFree: false, firstWait: waits), avoided: [])
+        let found = stepFree ? model.planner.stepFreeOptions(from: from, to: to, outages: Set(outages.keys), without: model.avoidedLines.rail, firstWait: waits)
+            : (options: model.planner.options(from: from, to: to, stepFree: false, without: model.avoidedLines.rail, firstWait: waits), avoided: [])
         if again, found.options.isEmpty { return }
         show(found.options.map { option in
             (option.label, Journey(option.trip, leaving: now, liveStart: waits != nil && !averaged.contains(option.trip.legs[0].pattern.id), network: model.network))
         }, avoiding: found.avoided, outages, first: !again)
         message = !options.isEmpty ? only
-            : avoided.isEmpty ? "No trip was found between these stations right now."
+            : avoided.isEmpty ? "No trip\(model.avoidedLines.without) was found between these stations right now."
             : "No step-free trip right now. The TTC reports an elevator problem at \(found.avoided.formatted()). Choose a station nearby, or turn the option off."
     }
 }
@@ -311,5 +322,44 @@ private struct TimeSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(Color(uiColor: .systemGroupedBackground)) // glass lets the coloured bars behind it show through the dials
+    }
+}
+
+/// Chooses lines to stay off. Nothing changes until Done, because every change plans the trip again.
+private struct AvoidSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Binding var lines: AvoidedLines
+    @State private var new: AvoidedLines
+
+    init(lines: Binding<AvoidedLines>) {
+        _lines = lines
+        _new = State(wrappedValue: lines.wrappedValue)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(TransitLine.allCases) { line in
+                        Toggle(isOn: $new.chosen[line.rawValue]) { HStack(spacing: 12) { LineBullet(line); Text(line.name) } }
+                    }
+                } header: { Text("Subway and LRT") } footer: {
+                    Text("Trips will not use the lines you turn on here. This stays until you turn them off or close the app.")
+                }
+                Section {
+                    ForEach(AvoidedLines.streetcars(model.surface.streetcars), id: \.route) { car in
+                        Toggle(isOn: $new.chosen[car.route]) { Text("\(car.route) \(car.name)") }
+                    }
+                } header: { Text("Streetcars") } footer: { Text("Includes the Blue Night streetcar on the same street.") }
+                if !new.isEmpty { Section { Button("Turn All Off") { new = AvoidedLines() } } }
+            }
+            .navigationTitle("Avoid Lines")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { lines = new; dismiss() } }
+            }
+        }
     }
 }

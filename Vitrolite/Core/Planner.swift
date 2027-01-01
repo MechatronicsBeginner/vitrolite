@@ -26,13 +26,14 @@ struct TripPlanner: Sendable {
 
     /// - Parameters:
     ///   - avoiding: stations where you may not board, leave or change. Riding through is fine.
+    ///   - lines: lines the trip may not use.
     ///   - penalty: extra minutes charged per transfer. A large value finds the fewest transfers.
     ///   - firstWait: live minutes to the next train, by pattern ID. Without it, half the usual gap is used.
-    func trip(from origin: String, to goal: String, stepFree: Bool = false, avoiding: Set<String> = [], penalty: Double = 1, firstWait: [String: Double]? = nil) -> Trip? {
+    func trip(from origin: String, to goal: String, stepFree: Bool = false, avoiding: Set<String> = [], without lines: Set<TransitLine> = [], penalty: Double = 1, firstWait: [String: Double]? = nil) -> Trip? {
         guard origin != goal else { return nil }
         func usable(_ station: String) -> Bool { !avoiding.contains(station) && (!stepFree || network.stepFree(station) == .yes) }
         guard usable(origin), usable(goal) else { return nil }
-        let patterns = network.patterns
+        let patterns = network.patterns.filter { !lines.contains($0.line) }
         var cost: [Node: Double] = [:], previous: [Node: Node] = [:], open: Set<Node> = []
 
         func reach(_ node: Node, _ value: Double, from: Node?) {
@@ -92,9 +93,9 @@ struct TripPlanner: Sendable {
     }
 
     /// The fastest trip, plus one with fewer transfers when that is a different trip.
-    func options(from origin: String, to goal: String, stepFree: Bool, avoiding: Set<String> = [], firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
-        guard let fast = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, firstWait: firstWait) else { return [] }
-        let simple = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, penalty: 60, firstWait: firstWait) ?? fast
+    func options(from origin: String, to goal: String, stepFree: Bool, avoiding: Set<String> = [], without lines: Set<TransitLine> = [], firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
+        guard let fast = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, without: lines, firstWait: firstWait) else { return [] }
+        let simple = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, without: lines, penalty: 60, firstWait: firstWait) ?? fast
         return simple == fast ? [("Earliest Arrival, Fewest Transfers", fast)] : [("Earliest Arrival", fast), ("Fewest Transfers", simple)]
     }
 }

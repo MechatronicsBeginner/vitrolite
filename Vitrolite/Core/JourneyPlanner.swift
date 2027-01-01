@@ -40,8 +40,10 @@ actor JourneyPlanner {
         return table?.departures(of: route.route, branch: route.branch, from: stops, after: now)
     }
 
-    /// - Parameter deadline: to arrive by then and leave as late as that allows, but not before `now`.
-    func plan(from: TripEnd, to: TripEnd, stops: [Stop], at now: Date, arriveBy deadline: Date? = nil, stepFree: Bool = false, outages: Set<String> = [], live: LiveTimes? = nil) -> Answer {
+    /// - Parameters:
+    ///   - deadline: to arrive by then and leave as late as that allows, but not before `now`.
+    ///   - avoiding: routes the trip may not use, such as "1" or "501".
+    func plan(from: TripEnd, to: TripEnd, stops: [Stop], at now: Date, arriveBy deadline: Date? = nil, stepFree: Bool = false, outages: Set<String> = [], avoiding: Set<String> = [], live: LiveTimes? = nil) -> Answer {
         if table == nil { table = load() }
         guard let table else { return .unreadable }
         guard let start = from.coordinate, let end = to.coordinate else { return .found([], avoided: []) }
@@ -68,7 +70,7 @@ actor JourneyPlanner {
             board = TripBoard(periods, stops: stops, network: network)
             self.board = board
         }
-        let search = TripSearch(board, days: numbered, at: now)
+        let search = TripSearch(board, days: numbered, at: now, avoiding: avoiding)
         let origins = Self.approaches(from, start, on: board), goals = Self.approaches(to, end, on: board)
         let first = (isNow ? live : nil).map { LiveStart($0.trips, trains: $0.trains, near: Set(origins.map(\.place)), in: search) } ?? .none
         let onFoot = Self.walk(from, to) { walk in deadline.map { max(now, $0 - walk) } ?? now }.flatMap { walk in deadline.map { walk.arrives <= $0 } ?? true ? walk : nil }
