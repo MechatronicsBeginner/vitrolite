@@ -20,6 +20,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
+| 17 | Siri, Shortcuts and Spotlight | M | built; nobody has spoken to it yet, which needs TestFlight on an iPhone with iOS 27.3 |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -188,6 +189,18 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - Close up, each vehicle is a badge: Apple's train, streetcar or bus picture, the line or route number, and a pointer for direction.
 - Further out it shrinks to a small arrowhead, or a dot when the TTC sends no direction. A selected vehicle keeps its picture.
 - The layer menu uses the same pictures, so it doubles as the key to the map.
+
+## 17. Siri, Shortcuts and Spotlight
+- Actions: next arrivals, service alerts, plan a trip, start a trip (Lock Screen countdown and reminders), and two that open the app.
+- They answer without opening the app. The TTC gets 5 seconds, then the timetable answers and says it is scheduled.
+- The new Siri takes requests in people's own words. Apple's developer preview allows that from iOS 27.3 on a phone with Apple Intelligence,
+  in builds from Xcode and for TestFlight's internal testers only. App Store submissions open in spring 2027. Checked 1 January 2027:
+  developer.apple.com/documentation/appintents/siri-ai-developer-preview
+- Older Siri, Shortcuts, Spotlight and the Action Button work for everyone, with phrases that include "Vitrolite".
+- Left for a phone: real questions by voice, whether iOS gives a background action the location ("Where are you starting from?" is the
+  fallback), speed when the app was not running, Spotlight results, and the Lock Screen countdown when Siri starts a trip.
+- Not done: Apple's Maps actions ("Take me home"). Its `startNavigation` fits "start a trip", and Siri knows its phrases already.
+  Look at it once the actions above work by voice.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

@@ -35,6 +35,11 @@
 | Core/Surface.swift (90) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
 | Core/TripTable.swift (127) | every scheduled trip, for planning |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
+| Core/Spoken.swift | Siri's sentences, routes as people say them, a station's own stops, scheduled buses, and `within` (a time limit) |
+| Intents/Actions.swift | the Siri and Shortcuts actions, their ready-made phrases, and opening the app at a place |
+| Intents/Entities.swift | the stops, lines and destinations those actions take, and the Spotlight index |
+| Intents/Assistant.swift | data for answering without a screen; uses `AppModel`'s when the app is open |
+| Intents/AnswerView.swift, AnswerGallery.swift | the card beside Siri's words; `-answers YES` asks the real actions with live data (debug only) |
 | Core/Clock.swift (22) | clock times in Toronto |
 | Core/StationBoard.swift (183) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
@@ -86,6 +91,7 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 ## Apple versions
 - iOS 27 and newer only (peter, 1 January 2027), built with Xcode 27 on GitHub's standard `xcode-27` machine, which is free while the repo
   is public. Apple takes only builds made with the iOS 27 tools from April 2027. Do not add `#available` for anything older.
+- The workflow names Xcode 27.3 itself, because the machine opens 27.1 by default.
 
 ## Traps already hit
 - A new iOS 27 simulator shows blank screens for its first five minutes or so. The workflow looks again until a picture has something in it.
@@ -95,6 +101,9 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - In the widget's settings types, one property per line: Apple's intents tool fails on `let a: A, b: B`, and only on a Mac.
 - The widget cannot see the app's saved settings or files. That would take an App Group, which is one more thing to register.
+- One `ToolIntent` turns off every ready-made Siri phrase on phones with the new Siri. A new action with a phrase has to be a `ToolIntent` too.
+- Siri's answers may run with no screen and no `AppModel`. Take data from `Assistant.data()`, and never ask iOS a permission question there.
+- GitHub's Mac has Xcode 27.3 but no iOS 27.3 simulator, so the minimum stays 27.0 and newer calls need `@available`.
 - On a simulator's Home Screen the widget stays grey unless the app is signed: build with `CODE_SIGN_IDENTITY=-`, not
   `CODE_SIGNING_ALLOWED=NO`. Unsigned, iOS cannot hand the widget its settings. `-widgets YES` works either way.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.

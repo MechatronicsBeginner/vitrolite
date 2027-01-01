@@ -39,6 +39,18 @@ final class PlaceSearch: NSObject, MKLocalSearchCompleterDelegate {
         return TripEnd(kind: .address, name: suggestion.title, coordinate: here)
     }
 
+    /// For Siri, which has whole words and no list to pick from while typing.
+    static func addresses(_ text: String) async -> [TripEnd] {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = text
+        request.region = MKCoordinateRegion(center: Coordinate(lat: 43.72, lon: -79.38).clLocation, latitudinalMeters: 40_000, longitudinalMeters: 50_000)
+        guard let found = try? await MKLocalSearch(request: request).start() else { return [] }
+        return found.mapItems.prefix(5).compactMap { item in
+            let spot = item.placemark.coordinate, here = Coordinate(lat: spot.latitude, lon: spot.longitude)
+            return AppModel.isInToronto(here) ? TripEnd(kind: .address, name: item.name ?? text, coordinate: here) : nil
+        }
+    }
+
     // The completer calls back on the main thread.
     nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
         MainActor.assumeIsolated {

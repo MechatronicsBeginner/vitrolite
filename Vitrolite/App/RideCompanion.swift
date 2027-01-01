@@ -8,6 +8,8 @@ import UserNotifications
 @Observable
 final class RideCompanion {
     nonisolated static let category = "ride"
+    /// One for the whole app, because Siri can start a trip while the app is open.
+    static let shared = RideCompanion()
 
     private(set) var ride: RideAlong? { didSet { Store.save(ride, "ride") } }
     /// Nil until iOS says.
@@ -37,13 +39,27 @@ final class RideCompanion {
     /// Live times say nothing about a trip further away than this.
     func canStart(_ trip: Journey) -> Bool { !trip.rides.isEmpty && trip.leaves < now + 3600 && trip.arrives > now }
 
-    func start(_ trip: Journey) {
-        guard let new = RideAlong(trip, now: now) else { return }
+    private func begin(_ trip: Journey) -> Bool {
+        guard let new = RideAlong(trip, now: now) else { return false }
         end()
         ride = new
         if ActivityAuthorizationInfo().areActivitiesEnabled, let content = content() {
             _ = try? Activity.request(attributes: RideAttributes(), content: content)
         }
+        return true
+    }
+
+    /// For Siri and Shortcuts, where nobody can answer iOS's question about notifications. Finishes only once iOS has the reminders,
+    /// because it may stop the app right after. Returns whether there will be any.
+    func startQuietly(_ trip: Journey) async -> Bool {
+        guard begin(trip) else { return false }
+        await readPermission()
+        await tell()
+        return notificationsAllowed == true
+    }
+
+    func start(_ trip: Journey) {
+        guard begin(trip) else { return }
         Task {
             // iOS asks the person once. After that only the Settings app can change the answer.
             await readPermission()

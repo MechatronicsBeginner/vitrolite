@@ -27,6 +27,7 @@ struct LaunchView: View {
     var body: some View {
         ZStack { content }
             .onOpenURL { if $0 == RideAttributes.link { model?.openRide() }; tapped = BoardChoice.station(in: $0); showTapped() }
+            .onChange(of: Handoff.shared.wanted) { if let model { Handoff.shared.open(in: model) } }
     }
 
     private func showTapped() {
@@ -38,7 +39,7 @@ struct LaunchView: View {
     @ViewBuilder private var content: some View {
         if let model {
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else { RootView().environment(model) }
+            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else if UserDefaults.standard.bool(forKey: "answers") { AnswerGallery() } else { RootView().environment(model) }
             #else
             RootView().environment(model)
             #endif
@@ -51,7 +52,7 @@ struct LaunchView: View {
                 }
             }
             .task {
-                do { model = try await AppModel.load(); showTapped() } catch { failure = error.localizedDescription }
+                do { let loaded = try await AppModel.load(); model = loaded; showTapped(); Handoff.shared.open(in: loaded) } catch { failure = error.localizedDescription }
             }
         }
     }
