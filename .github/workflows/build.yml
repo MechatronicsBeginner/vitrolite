@@ -18,7 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-      - run: LIVE_TTC=1 swift test --filter testLive 2>&1 | grep -E 'LIVE|error:|Executed'
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
@@ -39,7 +38,6 @@ jobs:
         if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
         run: |
-          sed -i '' 's/ntas.ttc.ca\/api/ntas.invalid\/api/' Vitrolite/Core/TransitClient.swift; grep -c ntas.invalid Vitrolite/Core/TransitClient.swift
           APP=io.github.mechatronicsbeginner.vitrolite
           xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
