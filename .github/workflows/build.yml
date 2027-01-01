@@ -1,7 +1,7 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
-# Add [live] to ask the TTC's arrivals feed, once, which stop IDs it uses.
+# Add [live] to ask the TTC which stop IDs its arrivals use, and whether its alerts keep their IDs.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
 on:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       shots: { description: "Take simulator screenshots", type: boolean, default: false }
-      live: { description: "Check which stop IDs the live feed uses", type: boolean, default: false }
+      live: { description: "Check the IDs in the live feeds", type: boolean, default: false }
       testflight: { description: "Send to TestFlight (main only)", type: boolean, default: false }
 permissions: { contents: read }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
@@ -20,9 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-      - name: Ask the live feed which stop IDs it uses
+      - name: Ask the live feeds about their IDs
         if: inputs.live || contains(github.event.head_commit.message, '[live]')
-        run: LIVE_TTC=1 swift test --filter testLiveStopIDs 2>&1 | tee live.log | grep -E "^LIVE|error:"; grep -q "with 0 failures" live.log
+        run: LIVE_TTC=1 swift test --filter 'testLive(StopIDs|Alerts)' 2>&1 | tee live.log | grep -E "^LIVE|error:"; grep -q "with 0 failures" live.log
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
