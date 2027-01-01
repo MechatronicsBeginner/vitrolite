@@ -11,13 +11,13 @@ public struct Either<A: View, B: View>: Prim {}
 extension Optional: View where Wrapped: View { public var body: Never { fatalError() } }
 @resultBuilder public enum ViewBuilder { public static func buildBlock() -> EmptyView { .init() }; public static func buildExpression<C: View>(_ c: C) -> C { c }; public static func buildBlock<C: View>(_ c: C) -> C { c }; @_disfavoredOverload @MainActor public static func buildBlock<each C: View>(_ c: repeat each C) -> Two<repeat each C> { Two(repeat each c) }
   public static func buildIf<C: View>(_ c: C?) -> C? { c }; public static func buildEither<A: View, B: View>(first: A) -> Either<A, B> { fatalError() }; public static func buildEither<A: View, B: View>(second: B) -> Either<A, B> { fatalError() }; public static func buildLimitedAvailability<C: View>(_ c: C) -> C { c } }
-public struct Mod: Prim {}
+public struct Mod: Prim { public init() {} }
 // state
 @propertyWrapper public struct State<T> { public init(wrappedValue: T) {}; public init() where T: ExpressibleByNilLiteral {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { self }; public subscript<U>(dynamicMember k: WritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Bindable<T: AnyObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() }; public var projectedValue: Bindable<T> { self }; public subscript<U>(dynamicMember k: ReferenceWritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper public struct ScaledMetric<T: BinaryFloatingPoint> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() } }
-public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize: Int, Comparable { case large, xLarge; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
+public struct EnvironmentValues { public var scenePhase: ScenePhase { .active }; public var dismiss: DismissAction { .init() }; public var colorScheme: ColorScheme { .dark }; public var accessibilityReduceMotion: Bool { false }; public var dynamicTypeSize: DynamicTypeSize { .large } }; public enum DynamicTypeSize: Int, Comparable { case large, xLarge, xxxLarge; public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }; public var isAccessibilitySize: Bool { false } }; public enum ColorScheme { case dark, light }
 public enum ScenePhase { case active, inactive, background }
 @MainActor public struct DismissAction { nonisolated init() {}; public func callAsFunction() {} }
 @propertyWrapper public struct Environment<T> { public init(_ k: KeyPath<EnvironmentValues, T>) {}; public init(_ t: T.Type) where T: AnyObject, T: Observable {}; public var wrappedValue: T { fatalError() } }
@@ -39,7 +39,8 @@ public struct Circle: Shape, Prim { public init() {} }; public struct Capsule: S
 public struct Path { public init(_ r: CGRect) {} }
 public struct GraphicsContext { public struct Shading { public static func color(_ c: Color) -> Shading { .init() } }; public func fill(_ p: Path, with: Shading) {} }
 public struct Canvas: Prim { public init(_ r: @escaping (inout GraphicsContext, CGSize) -> Void) {} }
-public struct Font { public struct Weight { public static let bold = Self(), heavy = Self(), semibold = Self() }; public static let title = Self(), title3 = title, largeTitle = title, headline = title, subheadline = title, footnote = title, body = title; public func weight(_ w: Weight) -> Font { self }; public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { title } }
+public struct Font { public struct Weight { public static let bold = Self(), heavy = Self(), semibold = Self() }; public static let title = Self(), title3 = title, largeTitle = title, headline = title, subheadline = title, footnote = title, body = title, caption = title, caption2 = title; public func weight(_ w: Weight) -> Font { self }; public func bold() -> Font { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Font { title } }
+public struct RedactionReasons: OptionSet { public init(rawValue: Int) { self.rawValue = rawValue }; public let rawValue: Int; public static let placeholder = Self(rawValue: 1) }
 public struct Alignment { public static let leading = Self(), top = Self(), topLeading = Self(), bottom = Self(), bottomTrailing = Self(), topTrailing = Self(), center = Self() }
 public struct HorizontalAlignment { public static let leading = Self(), center = Self(), trailing = Self() }
 public struct VerticalAlignment { public static let top = Self(), center = Self(), firstTextBaseline = Self() }
@@ -96,6 +97,8 @@ public protocol ListStyle {}; public struct PlainListStyle: ListStyle {}; public
 public struct NavigationBarItem { public enum TitleDisplayMode { case inline, large } }
 public struct SearchFieldPlacement { public enum NavigationBarDrawerDisplayMode { case always, automatic }; public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { .init() } }
 public extension View {
+  func redacted(reason: RedactionReasons) -> some View { Mod() }; func onOpenURL(perform: @escaping (URL) -> Void) -> some View { Mod() }
+  func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func dynamicTypeSize(_ r: PartialRangeThrough<DynamicTypeSize>) -> some View { Mod() }; func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
   @available(iOS 26, *) func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }

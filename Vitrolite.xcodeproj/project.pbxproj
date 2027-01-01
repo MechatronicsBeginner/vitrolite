@@ -8,6 +8,9 @@
 		D2A57DC1D883FD21FB995169 /* Vitrolite.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vitrolite.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		25D902C24283AB8CFBAC54DF /* Vitrolite */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CD84844DFBCB379C929CFFE0 /* App files the widget also uses */,
+			);
 			path = Vitrolite;
 			sourceTree = "<group>";
 		};
@@ -36,6 +39,8 @@
 			isa = PBXGroup;
 			children = (
 				25D902C24283AB8CFBAC54DF /* Vitrolite */,
+				71F7EE82C80CAAAC6EF00AFC /* VitroliteWidget */,
+				E2C58C26FDEB1EAEA0B9526F /* Core, for the widget */,
 				D6E4A9B6646C62FC48BAA6DD /* Products */,
 			);
 			sourceTree = "<group>";
@@ -44,6 +49,7 @@
 			isa = PBXGroup;
 			children = (
 				D2A57DC1D883FD21FB995169 /* Vitrolite.app */,
+				3DA5CA60F38A6CE858F62A73 /* VitroliteWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -55,10 +61,12 @@
 				70EFB0EA53D4AFD2D2BE19A5 /* Sources */,
 				2609344FA76552A3EDB5D460 /* Frameworks */,
 				9B207167E5381C47682C6B4F /* Resources */,
+				F6AAD053D087EFFA60E75FA5 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				2DAFD3F20754ACBF6499B5A6 /* VitroliteWidget */,
 			);
 			fileSystemSynchronizedGroups = (
 				25D902C24283AB8CFBAC54DF /* Vitrolite */,
@@ -90,6 +98,7 @@
 			projectRoot = "";
 			targets = (
 				058DE92451763E137316DF3A /* Vitrolite */,
+				3D923627830C58EB150FF493 /* VitroliteWidget */,
 			);
 		};
 		B69466B536F8CE43B6356EC1 /* Debug */ = {
@@ -199,6 +208,160 @@
 			buildConfigurations = (
 				626726E60BD1215F36719A30 /* Debug */,
 				E7D707A26E7F7B6FF52C489C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3DA5CA60F38A6CE858F62A73 /* VitroliteWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VitroliteWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DDBDC005402D1ED01FC77F60 /* VitroliteWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3DA5CA60F38A6CE858F62A73 /* VitroliteWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F6AAD053D087EFFA60E75FA5 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				DDBDC005402D1ED01FC77F60 /* VitroliteWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CD84844DFBCB379C929CFFE0 /* App files the widget also uses */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/Palette.swift,
+				Resources/PrivacyInfo.xcprivacy,
+				Resources/network.json,
+				Resources/timetable.json,
+				Widget/BoardView.swift,
+			);
+			target = 3D923627830C58EB150FF493 /* VitroliteWidget */;
+		};
+		369D4C33CC8F537A339103D2 /* Info.plist is not a resource */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3D923627830C58EB150FF493 /* VitroliteWidget */;
+		};
+		71F7EE82C80CAAAC6EF00AFC /* VitroliteWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				369D4C33CC8F537A339103D2 /* Info.plist is not a resource */,
+			);
+			path = VitroliteWidget;
+			sourceTree = "<group>";
+		};
+		E2C58C26FDEB1EAEA0B9526F /* Core, for the widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = "Core (for the widget)";
+			path = Vitrolite/Core;
+			sourceTree = "<group>";
+		};
+		68E753041A4303CC89B562CC = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		48AE7B16FEFF979E97DBEA53 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		132D602E5C92AC74C9A8475A = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3D923627830C58EB150FF493 /* VitroliteWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CF431FE34C611B52672B3151;
+			buildPhases = (
+				68E753041A4303CC89B562CC /* Sources */,
+				48AE7B16FEFF979E97DBEA53 /* Frameworks */,
+				132D602E5C92AC74C9A8475A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				71F7EE82C80CAAAC6EF00AFC /* VitroliteWidget */,
+				E2C58C26FDEB1EAEA0B9526F /* Core, for the widget */,
+			);
+			name = VitroliteWidget;
+			productName = VitroliteWidget;
+			productReference = 3DA5CA60F38A6CE858F62A73 /* VitroliteWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		10393A455968EF718A24F39A = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DC844ABCCFC0D132D087C1C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3D923627830C58EB150FF493;
+			remoteInfo = VitroliteWidget;
+		};
+		2DAFD3F20754ACBF6499B5A6 = {
+			isa = PBXTargetDependency;
+			target = 3D923627830C58EB150FF493 /* VitroliteWidget */;
+			targetProxy = 10393A455968EF718A24F39A;
+		};
+		9DA385F7E05E170F06EBB5C7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VitroliteWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Vitrolite;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mechatronicsbeginner.vitrolite.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A51EA4A304F1BFAC75D04FF2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VitroliteWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Vitrolite;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.mechatronicsbeginner.vitrolite.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CF431FE34C611B52672B3151 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9DA385F7E05E170F06EBB5C7 /* Debug */,
+				A51EA4A304F1BFAC75D04FF2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

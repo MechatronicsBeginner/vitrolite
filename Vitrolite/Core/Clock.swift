@@ -1,0 +1,22 @@
+import Foundation
+
+enum Clock {
+    private static let toronto: Date.FormatStyle = {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = TimeZone(identifier: "America/Toronto") ?? .current
+        return style
+    }()
+    static func text(_ date: Date) -> String { date.formatted(toronto) }
+    /// "8:42", for times in the next hour or so where the space is small. A phone set to 24 hours keeps its own style.
+    static func short(_ date: Date) -> String {
+        var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()
+        style.timeZone = toronto.timeZone
+        return date.formatted(style)
+    }
+    /// Such as "February 13, 2027".
+    static func day(_ date: Date) -> String {
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        style.timeZone = toronto.timeZone
+        return date.formatted(style)
+    }
+}

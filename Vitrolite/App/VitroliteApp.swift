@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct VitroliteApp: App {
@@ -14,7 +15,11 @@ struct LaunchView: View {
 
     var body: some View {
         if let model {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else { RootView().environment(model) }
+            #else
             RootView().environment(model)
+            #endif
         } else {
             // Plain, like the system launch screen before it, so nothing flashes on the way in.
             ZStack {
@@ -55,7 +60,12 @@ struct RootView: View {
         }
         // Live feeds run only while the app is on screen.
         .task(id: scenePhase) {
-            if scenePhase == .active { await model.runFeeds() }
+            // Free while the app is on screen: iOS only counts the refreshes a widget asks for by itself.
+            if scenePhase == .active { WidgetCenter.shared.reloadAllTimelines(); await model.runFeeds() }
+        }
+        // A tap on the widget.
+        .onOpenURL { url in
+            if let station = BoardChoice.station(in: url), model.network.stations[station] != nil { model.showOnMap(.station(station)) }
         }
     }
 }
