@@ -59,9 +59,13 @@ enum TrainEstimator {
 /// Keeps each train's identity between polls and smooths whole-minute jitter:
 /// new = predicted + gain * (measured - predicted).
 struct TrainTracker: Sendable {
-    private let gain = 0.35, gate = 2.2, patience = 75.0
+    let gain: Double, gate: Double
+    private let patience = 75.0
     private var nextID = 1
     private(set) var trains: [Train] = []
+
+    /// The replay tests try other values than the app's.
+    init(gain: Double = 0.35, gate: Double = 2.2) { self.gain = gain; self.gate = gate }
 
     mutating func update(pattern: Pattern, measured: [Double], now: Date) {
         var left = measured, kept: [Train] = []

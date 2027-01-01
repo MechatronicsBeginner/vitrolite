@@ -5,7 +5,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | # | Item | Size | Status |
 | --- | --- | --- | --- |
 | 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
-| 2 | Check the estimator against reality | M | |
+| 2 | Check the estimator against reality | M | recorder and replay built; first rush-hour recording due 4 January 2027 |
 | 3 | Live elevator outages | S | built; no elevator was out on 1 January 2027, so a real outage has not been seen on screen |
 | 4 | Home Screen widget | M | |
 | 5 | Ride-along with "get off next stop" | M | |
@@ -35,6 +35,23 @@ Tests only prove it on perfect trains. Log real predictions on a Linux runner fo
 - Gain, gate and polling step chosen from that data, with the numbers recorded in this file. Batched requests make
   asking every platform, not every third, affordable now.
 - A trimmed log kept as a test fixture, under 200 KB.
+
+How: the Record trains workflow records and scores. `Replay.swift` says what counts as the truth and what each number means.
+The truth comes from the same TTC system as the predictions, so this tests the app's reading of the TTC, not the TTC.
+
+Trial, 35 minutes of holiday service on the morning of 1 January 2027, nothing tuned yet. Minutes, about 5 minutes ahead:
+
+| Line | Typical error | Worst tenth | Within 1 min | Extra trains drawn | Trains not drawn |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.58 | 2.33 | 67% | 19% | 5% |
+| 2 | 0.48 | 1.26 | 81% | 16% | 2% |
+| 4 (28 checks only) | 0.48 | 1.10 | 86% | 17% | 23% |
+| 5 | 0.60 | 1.95 | 70% | 19% | 6% |
+| 6 | the feed is frozen, see FEEDS.md | | | | |
+
+- Most extra trains sit beside a real one: the same train, drawn twice. Asking every platform cut them from 18% to 12% overall.
+- Gain from 0.2 to 1 and gate from 1.2 to 3 moved the typical error by 0.07 at most, so the way trains are located matters more.
+- Nothing changes until rush hour is measured, on Monday 4 January 2027 from 7:15 to 8:20 a.m.
 
 ## 3. Live elevator outages
 The alerts feed already carries them; the planner ignores them.
