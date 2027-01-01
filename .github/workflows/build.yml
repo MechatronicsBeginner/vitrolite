@@ -2,7 +2,7 @@
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
 # Use [shots=vehicles] instead to take only the pictures with that word in their name, in a few minutes.
-# Add [live] to ask the TTC's arrivals feed, once, which stop IDs it uses.
+# Add [live] to ask the TTC which stop IDs its arrivals use, and whether its alerts keep their IDs.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
 on:
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       shots: { description: "Take simulator screenshots", type: boolean, default: false }
-      live: { description: "Check which stop IDs the live feed uses", type: boolean, default: false }
+      live: { description: "Check the IDs in the live feeds", type: boolean, default: false }
       testflight: { description: "Send to TestFlight (main only)", type: boolean, default: false }
 permissions: { contents: read }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
@@ -21,9 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift test
-      - name: Ask the live feed which stop IDs it uses
+      - name: Ask the live feeds about their IDs
         if: inputs.live || contains(github.event.head_commit.message, '[live]')
-        run: LIVE_TTC=1 swift test --filter testLiveStopIDs 2>&1 | tee live.log | grep -E "^LIVE|error:"; grep -q "with 0 failures" live.log
+        run: LIVE_TTC=1 swift test --filter 'testLive(StopIDs|Alerts)' 2>&1 | tee live.log | grep -E "^LIVE|error:"; grep -q "with 0 failures" live.log
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
@@ -40,6 +40,11 @@ jobs:
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
         run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json && test -f night.json
+      - name: Check iOS will allow background checks
+        run: |
+          PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
+          test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw $PLIST)" = "$(plutil -extract CFBundleIdentifier raw $PLIST).alerts"
+          test "$(plutil -extract UIBackgroundModes.0 raw $PLIST)" = fetch
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots')
         continue-on-error: true
@@ -84,8 +89,18 @@ jobs:
             photo "$look-closed-failed" 12 -tab map -station Kennedy -scheduledAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-line" 12 -tab arrivals -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-station-alerts" 12 -tab map -station Spadina # an escalator is out there until April 2027
+            # Lines 1 and 2, weekdays 7 to 7, with elevators. Saved settings are JSON data, written here in hexadecimal.
+            WATCH="<$(printf '{"isOn":true,"lines":["1","2"],"elevators":true,"days":[2,3,4,5,6],"start":420,"end":1140}' | xxd -p | tr -d '\n')>"
+            photo "$look-alert-settings" 12 -tab saved -alertSettings YES -alertWatch "$WATCH"
+            photo "$look-alert-settings-end" 12 -tab saved -alertSettings YES -lowerHalf YES -alertWatch "$WATCH"
+            photo "$look-alerts-saved" 12 -tab saved -alertWatch "$WATCH"
+            photo "$look-alerts-badge" 12 -tab explore -alertWatch "$WATCH" -alertMemory '<7b22656e7472696573223a7b7d7d>'
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
+          # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
+          photo try-alerts 25 -tab explore -tryAlerts YES # not the Saved tab, where seeing the alert removes its notification
+          [[ try-alerts == *"$ONLY"* ]] || exit 0
+          cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/alerts.txt" alerts.log; cat alerts.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Vitrolite, path: "screens\n*.log", if-no-files-found: ignore, retention-days: 7 }

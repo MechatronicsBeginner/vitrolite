@@ -12,7 +12,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 6 | Timetable data pipeline | M | subway fallback built and updates itself; load time on a phone, buses and the other files remain |
 | 7 | Bus and streetcar trip planning | L | needs 6 |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
-| 9 | Alerts for your lines | M | |
+| 9 | Alerts for your lines | M | built; how late iOS makes them is unknown until a week on a phone |
 | 10 | Fares | S | needs 7 or 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
@@ -115,6 +115,9 @@ Without a server, iOS chooses when the app may check in the background, so alert
 - Pick lines, days and hours. Checks when iOS allows, and always when the app opens.
 - The settings screen says plainly that alerts are not guaranteed.
 - If that proves too weak in a week of use, decide then whether a small server is worth it.
+- The settings screen lists the background checks iOS allowed in the past 7 days. Judge the week by that number.
+- Left for a real phone: the permission question, a check that iOS starts by itself, a banner on the Lock Screen, and a tap on it.
+- Subway and LRT only, with elevators as a choice. Streetcar and bus routes would need a route picker.
 
 ## 10. Fares
 - Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.

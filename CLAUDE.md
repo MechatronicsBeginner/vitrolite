@@ -20,12 +20,14 @@
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
 | Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
+| Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
 | Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
+| App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
@@ -38,6 +40,7 @@
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
+`Config/Info.plist` holds only what build settings cannot: background modes and task names. Xcode merges the rest in.
 
 ## Conventions
 - `Core` imports only Foundation, so it runs on Linux and inside a widget. Logic goes there, with a test.
@@ -59,6 +62,7 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Check `[shots]` in light, dark and large before calling a screen done.
 
 ## Traps already hit
+- Two files may not share a name, even in different folders.
 - Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them.
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
