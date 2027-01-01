@@ -18,7 +18,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 | 13 | Follow the TTC's new stop IDs | S | built; the live feed switched on 1 January 2027, and is checked once more on 3 January |
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
-| 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
+| 15 | Hide live times that stopped changing | S | built, on the phone and as a GitHub job; GitHub has not started the job by itself yet, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
 | 17 | Siri, Shortcuts and Spotlight | M | built; nobody has spoken to it yet, which needs TestFlight on an iPhone with iOS 27.3 |
 | 18 | Map focused on a planned trip | S | built; dragging the panel and following a real trip need a phone |
