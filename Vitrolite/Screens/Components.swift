@@ -120,11 +120,18 @@ struct TimesView: View {
 
 /// "8:42 AM, then 8:47 AM, 8:52 AM". Clock times, so they never look like the live "3 min".
 struct ScheduledTimesView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let times: [Date]?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 1) {
-            if let times, let first = times.first {
+            if textSize.isAccessibilitySize, let times, let first = times.first {
+                // One line at the largest sizes, because rows on the line diagram have a fixed height.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Clock.text(first)).font(.body.weight(.semibold)).monospacedDigit()
+                    if times.count > 1 { Text("then " + Clock.text(times[1])).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                }
+            } else if let times, let first = times.first {
                 Text(Clock.text(first)).font(.body.weight(.semibold)).monospacedDigit()
                 if times.count > 1 {
                     Text("then " + times.dropFirst().map(Clock.text).joined(separator: ", "))
