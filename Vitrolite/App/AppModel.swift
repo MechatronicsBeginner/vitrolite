@@ -57,6 +57,7 @@ final class AppModel {
     private var timetableTried: Date?
     let client: TransitClient
     let planner: TripPlanner
+    let lineAlerts = LineAlerts.shared
 
     // Live data
     private(set) var trackers: [String: TrainTracker] = [:]
@@ -146,6 +147,10 @@ final class AppModel {
         }
         // "-night YES" opens with the night buses, for screenshots too.
         if UserDefaults.standard.bool(forKey: "night") { selection = .nightBuses }
+        lineAlerts.onOpen = { [weak self] in
+            self?.selection = nil
+            self?.tab = .saved
+        }
     }
 
     static func load() async throws -> AppModel {
@@ -239,8 +244,13 @@ final class AppModel {
         await attempt(.alerts) {
             alerts = try await client.alerts()
             alertsChecked = Date()
+            lineAlerts.listed(alerts)
         }
     }
+
+    /// Alerts on the lines someone chose, at any hour: the hours are only for notifications.
+    var chosenLineAlerts: [ServiceAlert] { lineAlerts.watch.isOn ? lineAlerts.watch.matching(alerts, on: network) : [] }
+    var unseenLineAlerts: [ServiceAlert] { lineAlerts.memory.unseen(in: chosenLineAlerts) }
 
     /// Fetches the newest timetable now and then. If that fails the app keeps the one it has, which says itself when it has run out.
     private func updateTimetable() async {

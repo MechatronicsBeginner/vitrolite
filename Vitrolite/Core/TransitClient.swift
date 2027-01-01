@@ -235,7 +235,12 @@ final class TransitClient: Sendable {
         }
     }
 
-    func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try GTFSRealtime.alerts(try await feed("alerts/all"), now: now) }
+    func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try await Self.alerts(now: now, fetch: fetch) }
+
+    /// Needs no station or stop data, because in the background iOS gives the app only moments.
+    static func alerts(now: Date = Date(), fetch: Fetch = live) async throws -> [ServiceAlert] {
+        try GTFSRealtime.alerts(try await fetch(feedAddress("alerts/all")), now: now)
+    }
 
     func use(_ stops: [Stop]) async { await stopBook.replace(with: stops) }
 

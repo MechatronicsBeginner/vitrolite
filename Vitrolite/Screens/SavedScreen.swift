@@ -2,11 +2,15 @@ import SwiftUI
 
 struct SavedScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var findingStop = false
     @State private var showingSettings = false
+    /// Launching with "-alertSettings YES" opens the alert settings, for screenshots.
+    @State private var settingAlerts = UserDefaults.standard.bool(forKey: "alertSettings")
 
     var body: some View {
         List {
+            if model.lineAlerts.watch.isOn { ChosenLineAlerts() }
             if model.savedStations.isEmpty, model.savedStops.isEmpty {
                 ContentUnavailableView("Nothing Saved", systemImage: "star", description: Text("Open a station or stop and tap the star."))
             }
@@ -29,12 +33,20 @@ struct SavedScreen: View {
                 NavigationLink { AlertsScreen() } label: {
                     LabeledContent { Text("\(model.alerts.filter { $0.isRail || $0.isElevatorOutage }.count)") } label: { Label("Service Alerts", systemImage: "exclamationmark.triangle") }
                 }
+                NavigationLink { AlertSettingsScreen() } label: {
+                    LabeledContent { Text(model.lineAlerts.watch.isOn ? "On" : "Off") } label: { Label("Alerts for Your Lines", systemImage: "bell") }
+                }
             }
+        }
+        // Tabs stay alive behind the one on screen, so being drawn is not being seen.
+        .task(id: model.tab == .saved && scenePhase == .active ? model.chosenLineAlerts : []) {
+            if model.tab == .saved, scenePhase == .active { model.lineAlerts.markSeen(model.chosenLineAlerts) }
         }
         .navigationTitle("Saved")
         .toolbar { Button("Settings", systemImage: "gearshape") { showingSettings = true } }
         .sheet(isPresented: $findingStop) { StopSearch() }
         .sheet(isPresented: $showingSettings) { SettingsScreen() }
+        .navigationDestination(isPresented: $settingAlerts) { AlertSettingsScreen() }
     }
 
     private func header(_ title: String, remove: @escaping () -> Void, open: @escaping () -> Void) -> some View {

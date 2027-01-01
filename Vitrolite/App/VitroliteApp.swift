@@ -2,8 +2,16 @@ import SwiftUI
 
 @main
 struct VitroliteApp: App {
+    init() {
+        LineAlerts.shared.start()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "tryAlerts") { Task { await LineAlerts.shared.tryOut() } }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup { LaunchView() }
+            .backgroundTask(.appRefresh(LineAlerts.task)) { await LineAlerts.shared.check() }
     }
 }
 
@@ -51,11 +59,13 @@ struct RootView: View {
                 .tag(AppTab.explore)
             NavigationStack { SavedScreen() }
                 .tabItem { Label("Saved", systemImage: "star") }
+                .badge(model.unseenLineAlerts.count)
                 .tag(AppTab.saved)
         }
         // Live feeds run only while the app is on screen.
         .task(id: scenePhase) {
             if scenePhase == .active { await model.runFeeds() }
         }
+        .onChange(of: scenePhase) { if scenePhase == .background { model.lineAlerts.schedule() } }
     }
 }
