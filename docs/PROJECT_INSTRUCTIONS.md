@@ -1,6 +1,6 @@
 # Vitrolite
 
-Native iPhone app for live Toronto transit. Swift, SwiftUI, MapKit, iOS 17+. No server, no third-party code.
+Native iPhone app for live Toronto transit. Swift, SwiftUI, MapKit, iOS 27+. No server, no third-party code.
 Repo: MechatronicsBeginner/vitrolite. I work on Windows, with no Mac.
 
 ## Start of a chat

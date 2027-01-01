@@ -55,14 +55,8 @@ struct SplitRow<Leading: View, Trailing: View>: View {
 }
 
 extension View {
-    /// The material Apple uses for controls that float over content: Liquid Glass, or a blur before iOS 26.
-    @ViewBuilder func floating<S: Shape>(in shape: S) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: shape)
-        } else {
-            background(.regularMaterial, in: shape).shadow(color: .black.opacity(0.2), radius: 4, y: 1)
-        }
-    }
+    /// The material Apple uses for controls that float over content: Liquid Glass.
+    func floating<S: Shape>(in shape: S) -> some View { glassEffect(.regular.interactive(), in: shape) }
 }
 
 extension View {

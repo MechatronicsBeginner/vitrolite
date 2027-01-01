@@ -94,7 +94,7 @@ say which way a train goes. Each widget has its own station or single direction,
 - Scored on the recording of 1 January 2027 (a holiday, 108 rides of 4 and 8 stops, truth from the same TTC system). Typical reminder 2 minutes
   before the stop. Too late for 5% with the app open, and for 2 to 9% with the phone locked. Most of those start at the end of a line.
   Repeat on a weekday: `REPLAY_LOG=trains.jsonl swift test --filter testReplayRides`.
-- If that is too weak in use: a push server, or `BGContinuedProcessingTask` (iOS 26), which iOS may stop at any time.
+- If that is too weak in use: a push server, or `BGContinuedProcessingTask`, which iOS may stop at any time.
 - Left for a real phone: the permission question, a reminder with the phone locked, the Lock Screen changing by itself when the train leaves,
   and whether Focus modes silence it. Getting through a Focus needs Apple's Time Sensitive capability on the App ID.
 - iOS removes the Live Activity when the app is next opened after the trip, or after some hours.
