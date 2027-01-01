@@ -84,9 +84,10 @@ actor Cooldown {
 
 /// The stops can be replaced while the app runs, when the City publishes a new list.
 private actor StopBook {
-    private(set) var numbers: StopNumbers
-    init(_ stops: [Stop]) { numbers = StopNumbers(stops) }
-    func replace(with stops: [Stop]) { numbers = StopNumbers(stops) }
+    /// The list, and a count of changes, so that an answer read with the last list is not reused.
+    private(set) var current: (numbers: StopNumbers, edition: Int)
+    init(_ stops: [Stop]) { current = (StopNumbers(stops), 0) }
+    func replace(with stops: [Stop]) { current = (StopNumbers(stops), current.edition + 1) }
 }
 
 /// Everything the app asks the TTC and Bike Share Toronto for, and the city files from our own repo.
@@ -226,8 +227,8 @@ final class TransitClient: Sendable {
     func use(_ stops: [Stop]) async { await stopBook.replace(with: stops) }
 
     func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
-        let stopNumbers = await stopBook.numbers
-        let all = try await trips.value("trips") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
+        let (stopNumbers, edition) = await stopBook.current
+        let all = try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
         guard let ids = all.ids else { throw TransitError.stopNumbersUnclear }
         guard stopNumbers.knows(stop, in: ids), let id = stop.feedID(ids) else { throw TransitError.stopNotCovered }
         return (all.byStop[id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
