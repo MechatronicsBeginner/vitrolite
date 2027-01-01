@@ -8,6 +8,7 @@ extension UIColor {
     /// The fixed red of tiles and markers. Text and buttons use the accent colour instead, which adapts to dark mode.
     static let streetcar = UIColor(hex: Contrast.streetcar)
     static let trim = UIColor(hex: Contrast.trim)
+    static let bus = UIColor(hex: Contrast.bus)
     /// Edges of lines and trains: near-black would vanish on a dark background.
     static func outline(dark: Bool) -> UIColor { dark ? UIColor(hex: 0xE8E2E3) : .trim }
 }

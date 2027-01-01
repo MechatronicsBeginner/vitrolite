@@ -55,7 +55,7 @@ struct MapScreen: View {
             pill(SubwayNote.missing, "exclamationmark.triangle")
         } else if let trip = model.shownTrip {
             Button { model.shownTrip = nil } label: {
-                pill("\(trip.legs.first?.from ?? "") to \(trip.legs.last?.to ?? "")", "xmark.circle.fill")
+                pill("\(trip.from) to \(trip.to)", "xmark.circle.fill")
             }
             .accessibilityHint("Hides the trip")
         } else if model.onBackup, model.layers.trains {
@@ -234,8 +234,16 @@ struct StopDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             TileSign(title: stop.name, subtitle: "Stop \(stop.code)", fill: .trim, text: .white)
             VStack(alignment: .leading, spacing: 14) {
-                Button(model.isSaved(stop) ? "Saved" : "Save This Stop", systemImage: model.isSaved(stop) ? "star.fill" : "star") { model.toggle(stop: stop) }
-                    .buttonStyle(.bordered)
+                HStack(spacing: 10) {
+                    Button("From Here") { model.plan(from: .stop(stop), to: nil) }
+                    Button("To Here") { model.plan(from: nil, to: .stop(stop)) }
+                    Spacer()
+                    Button { model.toggle(stop: stop) } label: {
+                        Image(systemName: model.isSaved(stop) ? "star.fill" : "star").font(.title3).frame(minWidth: 28, minHeight: 28)
+                    }
+                    .accessibilityLabel(model.isSaved(stop) ? "Remove from saved" : "Save stop")
+                }
+                .buttonStyle(.bordered)
                 StopArrivals(stop: stop).id(stop) // never the last stop's times while these load
             }
             .padding(16)
@@ -290,7 +298,7 @@ struct NearbyDetail: View {
                         Link("Open Settings", destination: settings).buttonStyle(.bordered)
                     }
                 } else if let here = model.location {
-                    if model.isInToronto(here) { nearby(here) } else {
+                    if AppModel.isInToronto(here) { nearby(here) } else {
                         Text("You are outside the Toronto area, so there are no stops nearby. The map and arrivals work from anywhere.")
                     }
                 } else {
