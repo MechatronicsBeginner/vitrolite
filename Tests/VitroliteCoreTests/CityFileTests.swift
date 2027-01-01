@@ -100,18 +100,23 @@ final class CityFileTests: XCTestCase {
         let period = try XCTUnwrap(table.periods.last), timetable = try JSONDecoder().decode(Timetable.self, from: CoreTests.resource("timetable.json"))
         let subway = try XCTUnwrap(timetable.periods.last { $0.from == period.from })
         XCTAssertEqual(table.version, try SurfaceFile(checking: CoreTests.resource("surface.json"), now: Date()).version)
+        // By platform, then service: every departure in trips.json.
+        let platforms = Set(CoreTests.network.patterns.flatMap(\.platforms))
+        var departures: [String: [String: [Int]]] = [:]
+        for p in period.patterns where platforms.contains(period.stops[p.stops[0]]) {
+            for (i, stop) in p.stops.enumerated().dropLast() where !p.noBoarding.contains(i) {
+                for (service, trips) in p.trips {
+                    departures[period.stops[stop], default: [:]][service, default: []] += trips.map { Int($0.start + p.runs[Int($0.run)][i]) }
+                }
+            }
+        }
         for line in CoreTests.network.patterns {
             for (index, platform) in line.platforms.enumerated().dropLast() {
                 for service in period.services.keys {
-                    var all: [Int] = [], board: [Int] = []
-                    for p in period.patterns {
-                        for (i, stop) in p.stops.enumerated().dropLast() where period.stops[stop] == platform && !p.noBoarding.contains(i) {
-                            all += (p.trips[service] ?? []).map { Int($0.start + p.runs[Int($0.run)][i]) }
-                        }
-                    }
+                    var board: [Int] = []
                     let runs = subway.patterns[line.id]!.runs, list = subway.patterns[line.id]!.trips[service] ?? []
                     for i in stride(from: 0, to: list.count, by: 2) { if let ride = runs[list[i + 1]][index] { board.append(list[i] + ride) } }
-                    XCTAssertEqual(all.sorted(), board.sorted(), "\(line.id) \(platform) \(service)")
+                    XCTAssertEqual((departures[platform]?[service] ?? []).sorted(), board.sorted(), "\(line.id) \(platform) \(service)")
                 }
             }
         }
