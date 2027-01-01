@@ -255,7 +255,7 @@ final class CoreTests: XCTestCase {
     func testClient() async throws {
         let log = Log(), network = network, now = now
         let pb = ["vehicles/position": Self.fixture("vehicles.pb"), "alerts/all": Self.fixture("alerts.pb")]
-        let client = TransitClient(network: network) { url in
+        let client = TransitClient(network: network, stops: []) { url in
             await log.add(url)
             if url.host == "ntas.ttc.ca" {
                 return Self.trains("2, 7, 12", at: url)
@@ -289,28 +289,28 @@ final class CoreTests: XCTestCase {
 
     func testPlatformLeftOutIsNoAnswerNotNoTrains() async {
         let vaughan = network.pattern("1:0")!, platform = vaughan.platforms[vaughan.boardingIndex("Union")!]
-        let client = TransitClient(network: network) { _ in Data(#"[{"line":"1","nextTrains":"","stopCode":"\#(platform)"}]"#.utf8) }
+        let client = TransitClient(network: network, stops: []) { _ in Data(#"[{"line":"1","nextTrains":"","stopCode":"\#(platform)"}]"#.utf8) }
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": [], "1:1": nil])
     }
 
     func testRefusalPausesThenTriesOnceMore() async {
         let start = Date()
-        let recovering = TransitClient(network: network, cooldown: 0.3) { url in
+        let recovering = TransitClient(network: network, stops: [], cooldown: 0.3) { url in
             if Date().timeIntervalSince(start) < 0.2 { throw TransitError.server("ntas.ttc.ca", 403) }
             return Self.trains("3", at: url)
         }
         let union = await recovering.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": [3], "1:1": [3]])
 
-        let refusing = TransitClient(network: network, cooldown: 0.01) { _ in throw TransitError.server("ntas.ttc.ca", 403) }
+        let refusing = TransitClient(network: network, stops: [], cooldown: 0.01) { _ in throw TransitError.server("ntas.ttc.ca", 403) }
         do { _ = try await refusing.trainPositions(on: network.patterns(on: .four)); XCTFail("should throw") } catch {
             guard case TransitError.refused = error else { return XCTFail("the screen should say why: \(error)") }
         }
     }
 
     func testDeadFeedIsReportedNotHidden() async {
-        let client = TransitClient(network: network) { _ in throw URLError(.notConnectedToInternet) }
+        let client = TransitClient(network: network, stops: []) { _ in throw URLError(.notConnectedToInternet) }
         do { _ = try await client.trainPositions(on: network.patterns); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": nil, "1:1": nil])

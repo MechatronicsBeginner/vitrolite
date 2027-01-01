@@ -25,7 +25,7 @@ final class SubwayBackupTests: XCTestCase {
     }
 
     private func client(_ ttc: TTC, rest: TimeInterval = 30) -> TransitClient {
-        TransitClient(network: network, cooldown: 0.01, rest: rest, retry: 0.01) { try await ttc.answer($0) }
+        TransitClient(network: network, stops: [], cooldown: 0.01, rest: rest, retry: 0.01) { try await ttc.answer($0) }
     }
 
     /// A GTFS-Realtime message: one list of (platform, minutes from now) per train.
@@ -48,6 +48,15 @@ final class SubwayBackupTests: XCTestCase {
         XCTAssertEqual(board, [[3], [5, 8], nil, nil, nil], "a repeated platform counts once; old or missing times are not \"no trains\"")
         let note = await client.showsBackupTimes
         XCTAssertTrue(note, "the screen has to say so")
+    }
+
+    /// The backup feed has no Line 6, so its stations need the timetable even while other lines have live times.
+    func testLineMissingFromTheBackupGetsTheTimetable() async {
+        let client = client(TTC([feed([[(platforms[0], 3.5)]])]))
+        let sentinel = await client.departures(at: "Sentinel"), sheppard = await client.departures(at: "Sheppard-Yonge")
+        XCTAssertEqual(Set(sentinel.keys), ["6:0", "6:1"])
+        XCTAssertTrue(Timetable.standsIn(for: sentinel.values))
+        XCTAssertFalse(Timetable.standsIn(for: sheppard.values), "part of the station is live")
     }
 
     func testEmptyBackupIsAskedAgain() async {
@@ -115,8 +124,8 @@ final class SubwayBackupTests: XCTestCase {
     /// The real TTC, only when asked: LIVE_TTC=1 swift test --filter testLive
     func testLiveBackupAgreesWithUsualSource() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LIVE_TTC"] != nil, "needs the TTC")
-        let usual = TransitClient(network: network)
-        let broken = TransitClient(network: network) { url in
+        let usual = TransitClient(network: network, stops: [])
+        let broken = TransitClient(network: network, stops: []) { url in
             if url.host == "ntas.ttc.ca" { throw TransitError.server("ntas.ttc.ca", 500) }
             return try await TransitClient.live(url)
         }

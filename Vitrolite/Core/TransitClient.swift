@@ -101,7 +101,7 @@ final class TransitClient: Sendable {
     ///   - cooldown: seconds to wait after the TTC refuses a request.
     ///   - rest: seconds to go straight to the backup after the usual subway source fails.
     ///   - retry: seconds between tries when the backup answers with no trains.
-    init(network: TransitNetwork, stops: [Stop] = [], cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
+    init(network: TransitNetwork, stops: [Stop], cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
          fetch: @escaping Fetch = TransitClient.live) {
         self.cooldown = Cooldown(length: cooldown)
         status = SubwaySourceStatus(rest: rest)

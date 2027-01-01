@@ -64,6 +64,8 @@ struct SettingsScreen: View {
                 Section("About") {
                     Text("Unofficial. Not affiliated with the TTC. Contains information licensed under the Open Government Licence – Toronto.")
                         .font(.footnote).foregroundStyle(.secondary)
+                    // The licence asks for a link wherever one is possible.
+                    Link("Read the Licence", destination: URL(string: "https://www.toronto.ca/city-government/accountability-operations-customer-service/access-city-information/open-data/open-data-licence/")!)
                 }
             }
             .navigationTitle("Settings")

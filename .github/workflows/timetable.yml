@@ -1,0 +1,45 @@
+# Every Monday: rebuild the subway and LRT timetable from City data, and open a pull request if it changed.
+# A push that changes the script only tries it out, and keeps the result as an artifact.
+name: Timetable
+on:
+  schedule: [{ cron: "0 9 * * 1" }]
+  push: { paths: [Tools/timetable.py, Tools/test_timetable.py, .github/workflows/timetable.yml] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "timetable-${{ github.ref }}" }
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/test_timetable.py
+      - run: python3 Tools/timetable.py | tee report.txt
+        shell: bash # stops if the script does, even though tee succeeds
+      - run: swift test # a pull request opened by this job does not start the usual checks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: timetable, path: "report.txt\nVitrolite/Resources/timetable.json", retention-days: 7 }
+  propose:
+    needs: rebuild
+    if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: timetable }
+      - name: Open a pull request if the timetable changed
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          FILE=Vitrolite/Resources/timetable.json
+          git diff --quiet -- $FILE && { echo "No change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b timetable-update
+          git commit -m "Update the subway and LRT timetable from City data" -- $FILE
+          git push --force origin timetable-update
+          [ -n "$(gh pr list --head timetable-update --json number --jq '.[].number')" ] && exit 0
+          gh pr create --head timetable-update --title "Update the subway and LRT timetable" --body-file report.txt \
+            || { echo "::error::Turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. The new timetable is on the timetable-update branch."; exit 1; }

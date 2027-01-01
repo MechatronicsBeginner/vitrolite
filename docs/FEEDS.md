@@ -64,4 +64,12 @@ old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none
 rebuilds it from the City's zip. `network.json` patterns are keyed `line:direction` with
 `stops` (platforms), `names` and `t` (minutes from the start).
 
+`timetable.json` is made by `Tools/timetable.py` from the City's zip: subway and LRT only, 81 KB. `periods` holds one or two
+published timetables; the City posts the next one days before it starts, so the running one is kept until it ends.
+`patterns[id].runs` are seconds from the start of a trip to each boarding station, `null` where it does not stop.
+`patterns[id].trips[service]` is flat: trip start in seconds, run number, next trip. Starts can pass 24:00. Holidays are in `services[].add` and `drop`.
+
+**Licence**: the City's Open Government Licence – Toronto asks for the sentence "Contains information licensed under the Open
+Government Licence – Toronto.", a link to the licence where possible, and no suggestion of official status. Settings > About has both.
+
 **GO and UP Express** need a free Metrolinx key: `api.openmetrolinx.com/OpenDataAPI/Help/Registration/en`.

@@ -19,6 +19,7 @@
 | Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/Places.swift (61) | Explore entries |
+| Core/Timetable.swift (80) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
