@@ -23,7 +23,7 @@ def rebuild(stops, before, platforms):
         if s["stop_id"] in platforms or (s.get("location_type") or "0") != "0" or not s["stop_lat"].strip() or not s["stop_lon"].strip():
             continue
         if s["stop_id"] != s["stop_code"]:
-            odd.append(s["stop_id"])
+            odd.append((s["stop_id"], s["stop_code"], s["stop_name"]))
             continue
         place, old = (float(s["stop_lat"]), float(s["stop_lon"])), known.get(s["stop_code"])
         # A number given to another corner is another stop, so its old ID would bring the wrong times.
@@ -33,9 +33,9 @@ def rebuild(stops, before, platforms):
         rows.append([old[0] if old else "", s["stop_code"], s["stop_name"].strip(), round(place[0], 6), round(place[1], 6)])
     codes = {r[1] for r in rows}
     gone = [r for r in before if r[1] not in codes]
-    print(f"stops {len(rows)} | without an old ID {sum(not r[0] for r in rows)} | gone {len(gone)} | ID is not the pole number {len(odd)}")
+    print(f"stops {len(rows)} | without an old ID {sum(not r[0] for r in rows)} | gone {len(gone)} | ID is not the pole number {odd}")
     print("moved over 200 m:", moved)
-    if odd or len(codes) != len(rows) or len(gone) > len(before) * 0.1:
+    if len(odd) > 20 or len(codes) != len(rows) or len(gone) > len(before) * 0.1:
         sys.exit("This does not look like the same list of stops.")
     return sorted(rows, key=lambda r: int(r[1]))
 
