@@ -53,7 +53,7 @@ final class AppModel {
     /// For when nothing live answers. Replaced when a newer one is downloaded.
     private(set) var timetable: Timetable?
     private let timetables: TimetableStore
-    private static let surfaces = CityStore<SurfaceFile>("surface.json"), trips = CityStore<TripTable>("trips.json")
+    nonisolated private static let surfaces = CityStore<SurfaceFile>("surface.json"), trips = CityStore<TripTable>("trips.json")
     private var timetableTried: Date?
     let client: TransitClient
     /// Subway and LRT only, from usual gaps between trains, for days the timetable does not cover.
@@ -61,7 +61,7 @@ final class AppModel {
     let journeys: JourneyPlanner
     let lineAlerts = LineAlerts.shared
     /// The trip being made now, if any.
-    let companion = RideCompanion()
+    let companion = RideCompanion.shared
 
     // Live data
     private(set) var trackers: [String: TrainTracker] = [:]
@@ -85,7 +85,13 @@ final class AppModel {
     var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? Store.load("lastTab") ?? .map {
         didSet { if tab != oldValue { Store.save(tab, "lastTab"); Task { await loadTrains() } } }
     }
-    var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
+    var selection: MapSelection? {
+        didSet {
+            guard selection != oldValue else { return }
+            following = nil
+            if case .station(let name) = selection { Habits.looked(at: name, in: network) }
+        }
+    }
     var following: Train.ID?
     var shownTrip: Journey?
     /// The ride-along screen, in the Plan tab.
@@ -97,13 +103,13 @@ final class AppModel {
 
     // Remembered between launches
     var layers: MapLayers { didSet { Store.save(layers, "layers"); Task { await refreshLayers() } } }
-    var savedStations: [String] { didSet { Store.save(savedStations, "stations") } }
-    var savedStops: [Stop] { didSet { Store.save(savedStops, "stops") } }
+    var savedStations: [String] { didSet { Store.save(savedStations, "stations"); SpotlightIndex.update(network) } }
+    var savedStops: [Stop] { didSet { Store.save(savedStops, "stops"); SpotlightIndex.update(network) } }
     var line: TransitLine { didSet { Store.save(line, "line"); Task { await loadTrains() } } }
     var origin: TripEnd { didSet { Store.save(origin, "tripFrom") } }
     var destination: TripEnd { didSet { Store.save(destination, "tripTo") } }
     /// Addresses, kept on this phone only.
-    private(set) var savedPlaces: [TripEnd] { didSet { Store.save(savedPlaces, "places") } }
+    private(set) var savedPlaces: [TripEnd] { didSet { Store.save(savedPlaces, "places"); SpotlightIndex.update(network) } }
     private(set) var recentPlaces: [TripEnd] { didSet { Store.save(recentPlaces, "recentPlaces") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
     /// Who the fares are for.
@@ -141,10 +147,7 @@ final class AppModel {
         client = TransitClient(network: network, stops: stops, lines: lines)
         #endif
         planner = TripPlanner(network: network)
-        journeys = JourneyPlanner(network: network) {
-            let bundled = Bundle.main.url(forResource: "trips", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-            return Self.trips.load(bundled: bundled, now: Date())
-        }
+        journeys = JourneyPlanner(network: network) { Self.readTrips() }
         /// `old` is where versions before address search kept a station's name.
         func end(_ key: String, _ old: String, or fallback: String) -> TripEnd {
             if let end: TripEnd = Store.load(key), end.kind != .station || network.stations[end.name] != nil { return end }
@@ -180,7 +183,22 @@ final class AppModel {
     }
 
     static func load() async throws -> AppModel {
-        let (network, surface, timetable, timetables) = try await Task.detached(priority: .userInitiated) {
+        let files = try await files()
+        let model = AppModel(network: files.network, surfaceFile: files.surface, timetable: files.timetable, timetables: files.timetables)
+        Assistant.app = model
+        SpotlightIndex.update(model.network)
+        return model
+    }
+
+    /// The newest timetable for planning: the one in the app, or a later download.
+    nonisolated static func readTrips() -> TripTable? {
+        let bundled = Bundle.main.url(forResource: "trips", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        return trips.load(bundled: bundled, now: Date())
+    }
+
+    /// Everything read from files. Siri's answers need it too, without the rest of the app.
+    nonisolated static func files() async throws -> (network: TransitNetwork, surface: SurfaceFile, timetable: Timetable?, timetables: TimetableStore) {
+        try await Task.detached(priority: .userInitiated) {
             func file(_ name: String) throws -> Data {
                 guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 return try Data(contentsOf: url)
@@ -191,7 +209,6 @@ final class AppModel {
             return (network, try surfaces.load(bundled: bundled, now: Date()) ?? SurfaceFile(checking: bundled, now: Date()),
                     timetables.load(bundled: try? file("timetable"), now: Date()), timetables) // the app still works without a timetable
         }.value
-        return AppModel(network: network, surfaceFile: surface, timetable: timetable, timetables: timetables)
     }
 
     // MARK: Live feeds
@@ -406,6 +423,7 @@ final class AppModel {
 
     func startRide(_ trip: Journey) {
         companion.start(trip)
+        if destination.name == trip.to { Habits.started(to: destination, in: network) }
         openRide()
     }
 
@@ -442,10 +460,7 @@ final class AppModel {
 
     /// For a trip that leaves now: what is coming near its start.
     func liveTimes(near start: TripEnd) async -> LiveTimes {
-        guard let here = start.coordinate else { return LiveTimes() }
-        let stations = network.stations.filter { $0.value.distance(to: here) <= JourneyPlanner.reach }.map(\.key)
-        let live = await client.liveTimes(near: stations)
-        return LiveTimes(trips: live.trips ?? [], trains: live.trains ?? [:], silent: live.trips == nil || live.trains == nil)
+        await client.liveTimes(around: start)
     }
 
     func toggle(station: String) {

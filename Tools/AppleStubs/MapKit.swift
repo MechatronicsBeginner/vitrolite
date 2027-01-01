@@ -37,6 +37,6 @@ public class MKLocalSearchCompleter: NSObject {
 public class MKPlacemark: NSObject { public var coordinate: CLLocationCoordinate2D { fatalError() } }
 public class MKMapItem: NSObject { public var name: String?; public var placemark: MKPlacemark { fatalError() } }
 public class MKLocalSearch: NSObject {
-  public class Request: NSObject { public init(completion: MKLocalSearchCompletion) {} }
+  public class Request: NSObject { public override init() {}; public init(completion: MKLocalSearchCompletion) {}; public var naturalLanguageQuery: String?; public var region: MKCoordinateRegion { get { fatalError() } set {} } }
   public class Response: NSObject { public var mapItems: [MKMapItem] { [] } }
   public init(request: Request) {}; public func start() async throws -> Response { fatalError() } }
