@@ -36,8 +36,11 @@ final class HomeTests: XCTestCase {
             if !tapFirst(["Union"], board.buttons) { board.staticTexts["Union"].firstMatch.tap() }; sleep(4); shot("9-stations")
             let field = board.searchFields.firstMatch
             if field.exists { field.tap(); field.typeText("St George"); sleep(3); shot("10-station-search") }
-            let pick = board.staticTexts["St George"].firstMatch
+            // The row's second line, which only the whole station has.
+            let pick = board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Line 1, Line 2, all directions'")).allElementsBoundByIndex.last ?? board.staticTexts["St George"].firstMatch
             if pick.exists { pick.tap(); sleep(3); shot("11-picked") }
+            // Tapping outside the card saves and closes it.
+            board.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.93)).tap(); sleep(3); shot("11b-closed")
             XCUIDevice.shared.press(.home); sleep(12); shot("12-changed")
         }
         board.coordinate(withNormalizedOffset: .init(dx: 0.27, dy: 0.2)).tap(); sleep(10); shot("13-tapped")
