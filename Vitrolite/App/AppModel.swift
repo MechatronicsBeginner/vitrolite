@@ -106,6 +106,8 @@ final class AppModel {
     private(set) var savedPlaces: [TripEnd] { didSet { Store.save(savedPlaces, "places") } }
     private(set) var recentPlaces: [TripEnd] { didSet { Store.save(recentPlaces, "recentPlaces") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
+    /// Who the fares are for.
+    var rider: Rider { didSet { Store.save(rider, "rider") } }
     var palette: LinePalette { didSet { Store.save(palette, "palette") } }
 
     private let finder = LocationFinder()
@@ -158,6 +160,7 @@ final class AppModel {
         savedPlaces = Store.load("places") ?? []
         recentPlaces = Store.load("recentPlaces") ?? []
         stepFreeOnly = Store.load("stepFree") ?? false
+        rider = Store.load("rider") ?? .adult
         palette = Store.load("palette") ?? .standard
         // "-station Union" opens with that station's sheet up, also for screenshots.
         if let name = UserDefaults.standard.string(forKey: "station"), network.stations[name] != nil { selection = .station(name) }
