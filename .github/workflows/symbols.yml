@@ -1,0 +1,36 @@
+# Temporary: compares Apple's vehicle pictures at marker size. Removed before merging.
+name: Symbols
+on: { push: { branches: [vehicle-icons], paths: [.github/workflows/symbols.yml] } }
+permissions: { contents: read }
+jobs:
+  sheet:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - run: |
+          cat > s.swift <<'S'
+          import AppKit
+          let names = ["tram.fill","tram","tram.fill.tunnel","lightrail.fill","lightrail","bus.fill","bus","bus.doubledecker.fill","cablecar.fill","train.side.front.car","train.side.middle.car","bus.side","figure.walk"]
+          let scale: CGFloat = 4, w = 150 * scale, row = 26 * scale
+          let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(w), pixelsHigh: Int(row) * names.count, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+          NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+          NSColor(white: 0.85, alpha: 1).setFill(); NSRect(x: 0, y: 0, width: w, height: row * CGFloat(names.count)).fill()
+          for (i, n) in names.enumerated() {
+            let y = CGFloat(names.count - 1 - i) * row
+            (n as NSString).draw(at: NSPoint(x: 62 * scale, y: y + 6 * scale), withAttributes: [.font: NSFont.systemFont(ofSize: 9 * scale)])
+            for (j, c) in [(0xF8C300, 0x1C1516), (0xC4122F, 0xFFFFFF)].enumerated() {
+              func col(_ h: Int) -> NSColor { NSColor(red: CGFloat(h >> 16) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: 1) }
+              col(c.0).setFill()
+              let box = NSRect(x: CGFloat(4 + j * 28) * scale, y: y + 2 * scale, width: 24 * scale, height: 22 * scale); box.fill()
+              let conf = NSImage.SymbolConfiguration(pointSize: 13 * scale, weight: .semibold).applying(.init(paletteColors: [col(c.1)]))
+              if let im = NSImage(systemSymbolName: n, accessibilityDescription: nil)?.withSymbolConfiguration(conf) {
+                print(n, im.size.width / scale, im.size.height / scale)
+                im.draw(in: NSRect(x: box.midX - im.size.width / 2, y: box.midY - im.size.height / 2, width: im.size.width, height: im.size.height))
+              } else { print(n, "missing") }
+            }
+          }
+          try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "sheet.png"))
+          S
+          swift s.swift
+      - uses: actions/upload-artifact@v4
+        with: { name: sheet, path: sheet.png, retention-days: 1 }
