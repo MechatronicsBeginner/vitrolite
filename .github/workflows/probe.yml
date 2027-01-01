@@ -1,0 +1,11 @@
+# Throwaway: does the TTC's official trip updates feed cover the subway? Not for main.
+name: Probe
+on: { push: { branches: [probe-trip-updates] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/probe.py
