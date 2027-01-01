@@ -77,6 +77,12 @@ final class StationBoardTests: XCTestCase {
         XCTAssertNotEqual(boards[1].note, .closed)
     }
 
+    func testShortTimesMatchFullOnes() {
+        for date in [monday, night, monday.addingTimeInterval(5 * 3600)] {
+            XCTAssertTrue(Clock.text(date).hasPrefix(Clock.short(date)), "\(Clock.short(date)) is not how \(Clock.text(date)) starts")
+        }
+    }
+
     func testChoices() {
         XCTAssertEqual(BoardChoice.all(at: "Union", in: network).map(\.id), ["Union", "Union|1:0", "Union|1:1"])
         XCTAssertEqual(BoardChoice.all(at: "Kipling", in: network).map(\.id), ["Kipling"], "one direction needs no choice")
