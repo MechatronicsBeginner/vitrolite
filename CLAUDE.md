@@ -19,6 +19,7 @@
 | Core/TripSearch.swift (355) | the RAPTOR search, which vehicles to catch, and live vehicles matched to the timetable (`LiveStart`) |
 | Core/TripBoard.swift (143) | the timetable ready for searching, and walks between stops |
 | Core/Journey.swift (117) | a planned trip: walks and rides with every stop and time; `TripEnd` is where it starts or ends |
+| Core/Fares.swift (88), Screens/FareSection.swift | TTC prices with the date checked, and how many fares a trip can cost |
 | Core/Planner.swift (100) | older planner (Dijkstra, rapid transit only), for days no timetable covers |
 | Core/StopNumbers.swift (72) | which of the TTC's two sets of stop IDs the arrivals feed uses |
 | Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
