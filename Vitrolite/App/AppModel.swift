@@ -61,6 +61,9 @@ final class AppModel {
     private(set) var trainsLoaded = false
     /// Subway times are coming from the TTC's second feed, which has gaps.
     private(set) var onBackup = false
+    /// Lines with no live trains or times, because the TTC's stopped changing.
+    private(set) var stoppedLines: Set<TransitLine> = []
+    var hidesStoppedNotice = false
     private var trainsAsked: [String: Date] = [:]
 
     // Navigation
@@ -97,15 +100,18 @@ final class AppModel {
         self.routeNames = routeNames
         self.timetable = timetable
         self.timetables = timetables
+        let lines = LineCheck(file: LineCheck.standardFile)
         #if DEBUG
         // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
-        pretendNow = UserDefaults.standard.string(forKey: "scheduledAt").flatMap { ISO8601DateFormatter().date(from: $0) }
-        client = pretendNow == nil ? TransitClient(network: network, stops: stops) : TransitClient(network: network, stops: stops) { url in
+        // "-timetableAt" moves only the timetable to that moment, and leaves live times alone.
+        func date(_ key: String) -> Date? { UserDefaults.standard.string(forKey: key).flatMap { ISO8601DateFormatter().date(from: $0) } }
+        pretendNow = date("scheduledAt") ?? date("timetableAt")
+        client = date("scheduledAt") == nil ? TransitClient(network: network, stops: stops, lines: lines) : TransitClient(network: network, stops: stops, lines: lines) { url in
             if url.host == "ntas.ttc.ca" || url.path.hasPrefix("/trips/subway") { throw URLError(.cannotConnectToHost) }
             return try await TransitClient.live(url)
         }
         #else
-        client = TransitClient(network: network, stops: stops)
+        client = TransitClient(network: network, stops: stops, lines: lines)
         #endif
         planner = TripPlanner(network: network)
         func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
@@ -181,8 +187,11 @@ final class AppModel {
         await attempt(.trains) {
             let positions = try await client.trainPositions(on: due)
             onBackup = await client.showsBackupTimes
+            stoppedLines = await client.stoppedLines()
             let now = Date()
             for pattern in due {
+                // Left out because its times stopped changing: remove its trains at once, without coasting.
+                guard !stoppedLines.contains(pattern.line) else { trackers[pattern.id] = nil; continue }
                 trackers[pattern.id, default: TrainTracker()].update(pattern: pattern, measured: positions[pattern.id] ?? [], now: now)
             }
             trainsLoaded = trainsAsked.count == network.patterns.count

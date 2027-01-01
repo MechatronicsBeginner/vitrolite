@@ -44,7 +44,7 @@ struct MapScreen: View {
         if let problem = model.problems[.trains] {
             pill("Train times are not updating. \(problem)", "wifi.exclamationmark")
         } else if model.trainsLoaded, model.allTrains.isEmpty, !model.onBackup {
-            pill("No trains are running right now", "moon.zzz")
+            pill(model.stoppedLines.isEmpty ? "No trains are running right now" : "No live trains right now", "moon.zzz")
         } else if let trip = model.shownTrip {
             Button { model.shownTrip = nil } label: {
                 pill("\(trip.legs.first?.from ?? "") to \(trip.legs.last?.to ?? "")", "xmark.circle.fill")
@@ -52,6 +52,12 @@ struct MapScreen: View {
             .accessibilityHint("Hides the trip")
         } else if model.onBackup, model.layers.trains {
             pill(BackupNote.text, BackupNote.icon)
+        } else if !model.stoppedLines.isEmpty, model.layers.trains, !model.hidesStoppedNotice {
+            let lines = model.stoppedLines.map(\.rawValue).sorted().formatted()
+            Button { model.hidesStoppedNotice = true } label: {
+                pill("Line \(lines) trains are not shown. The TTC's live times have stopped changing.", "xmark.circle.fill")
+            }
+            .accessibilityHint("Hides this message")
         }
     }
 

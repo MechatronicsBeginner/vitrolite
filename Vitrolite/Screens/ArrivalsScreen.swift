@@ -46,7 +46,7 @@ struct ArrivalsScreen: View {
                 } else if scheduled == nil, model.onBackup {
                     BackupNote()
                 }
-                if loaded == pattern.id, let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty) }
+                if loaded == pattern.id, let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty, stopped: model.stoppedLines.contains(pattern.line) ? pattern.line : nil) }
                 diagram(pattern)
             }
             .padding(16)
