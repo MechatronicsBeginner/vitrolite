@@ -11,7 +11,7 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 | Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
 | Bikes | `tor.publicbikesystem.net/ube/gbfs/v1/en/station_information` and `/station_status` | JSON |
 | Timetable | `open.toronto.ca/dataset/merged-gtfs-ttc-routes-and-schedules` | about 60 MB zip |
-| Timetable, for the app | `raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/timetable.json` | made from that zip; 81 KB |
+| City files, for the app | `raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/` + `timetable.json`, `surface.json`, `trips.json` | made from that zip; 27, 209 and 318 KB zipped |
 
 **Rail arrivals** return `[{"line":"1","direction":"1","nextTrains":"4, 8, 12","directionText":"Northbound to Finch","stopCode":"13859"}]`.
 `nextTrains` is text. Platform numbers are in `network.json`, per pattern.
@@ -58,17 +58,19 @@ official feed is no help: it is stuck at 1 December 2026.
 
 **Alerts**: no severity field. Effect 11 is accessibility (elevators and escalators), tied to platform `stop_id`s.
 `active_period` can lie in the future, so filter by time.
+Each alert has its own number as ID. All 25 kept theirs over two minutes on 1 January 2027, so the app uses it to avoid notifying twice.
+Elevator and escalator alerts name no route, only platforms. `LIVE_TTC=1 swift test --filter testLiveAlerts` checks this again.
 Titles look like `Dupont: Escalator 2S1E out of service from Line 1 Finch via Union platform to concourse…`: the station comes
 first, and later names are directions. Trust the name over the `stop_id`s: Museum's alerts also list Aga Khan Park & Museum.
 
 **Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
 
-**Route names**: `routes.json` came from an extract that lacked 15 routes, the new 345 and 373 night buses among them. Added on
+**Route names** in `surface.json` first came from an extract that lacked 15 routes, the new 345 and 373 night buses among them. Added on
 1 January 2027 from ttc.ca, and every bus and streetcar name matched the City timetable that day. The TTC's maps are its copyright: cite them by title and date, never commit them.
 
 **Stop IDs changed.** The City timetable posted 31 December 2026, for service from 3 January 2027, gives every stop a new
 `stop_id`: the number on the pole, except for 8 stops (43285 to 43292). The arrivals feed switched early, on 1 January 2027:
-old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none as old, 108 could not tell; 20 of its 8,068 stops are not in `stops.json`).
+old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none as old, 108 could not tell; 20 of its 8,068 stops are not in our list).
 5,370 IDs exist in both sets but mean different stops, typically 12 km apart. The 234 subway and LRT platforms kept theirs.
 - The pole number is the steady one: 8,925 of the old list's 9,109 are in the new file, none more than 200 m away. Saved stops use it.
 - `StopNumbers` reads each trip's stops with both sets. Stops in a row are under 1.5 km apart in the right set and scattered in
@@ -78,24 +80,38 @@ old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none
 - 299 stops have no old ID here, so they would say they are not covered if the feed went back.
 - To see what the feed uses now: run the Build workflow with "live" ticked, or push a commit with `[live]`. It sends one request.
 
-**Files**: `stops.json` rows are `[old ID, pole number, name, lat, lon]`, plus the new ID where it is not the pole number. `Tools/stops.py`
-rebuilds it from the City's zip. `network.json` patterns are keyed `line:direction` with
-`stops` (platforms), `names` and `t` (minutes from the start).
+**Files**: `Tools/refresh.py` rebuilds three files from the City's zip. Each has `periods`: the published timetable running now and,
+for its last days, the next one. `network.json` is made by hand: patterns are keyed `line:direction` with `stops` (platforms),
+`names` and `t` (minutes from the start). The rebuild stops if the City's subway platforms no longer match it.
 
-`night.json` rows are `[route, direction, [pole numbers]]` for the 35 Blue Night routes, made by `Tools/night.py` from the City's
-zip. The direction is the first word of the trip's sign, because many trips turn back before the end of the route.
+`surface.json`, 720 KB, per period:
+- `stops` rows are `[old ID, pole number, name, lat, lon]`, plus the new ID where it is not the pole number.
+- `routes` are names by number. Names of routes that ended are kept.
+- `night` rows are `[route, direction, [pole numbers]]` for the Blue Night routes, 35 on 1 January 2027. The direction is the first
+  word of the trip's sign, because many trips turn back before the end of the route.
+- `streetcars` are the lines on the map: a route's busiest path, then its branches as `504-2` and so on. Routes that run with
+  replacement buses for now are included.
 
-`timetable.json` is made by `Tools/timetable.py` from the City's zip: subway and LRT only, 81 KB. `periods` holds one or two
-published timetables; the City posts the next one days before it starts, so the running one is kept until it ends.
+`trips.json`, 2.4 MB, has every trip of every route, subway and LRT too, for trip planning (`TripTable.swift` reads it). Per period:
+- `stops` are pole numbers, or platform ids for the subway and LRT. `access` has one digit for each: 1 accessible, 2 not, 0 unknown.
+- `patterns` are trips of one `route` with the same `sign` and stops. `kind` is the City's: 0 streetcar, and Lines 5 and 6; 1 subway; 3 bus.
+- `stops` in a pattern, each of its `runs` (seconds between stops) and the starts in `trips` are differences from the number before.
+  `trips[service]` is flat: start, run number, next trip. `noBoarding` and `noLeaving` are places in the pattern.
+- Measured on the timetable from 3 January 2027: 102,038 trips (28 more had one stop or no times), 1,382 patterns, 10,338 runs. No trip waits at a stop on the way.
+- Trip `access` marks all streetcar trips as not accessible, which looks like a mistake. Do not use it for streetcars without another TTC source.
+
+`timetable.json` is subway and LRT only, 81 KB.
 `patterns[id].runs` are seconds from the start of a trip to each boarding station, `null` where it does not stop.
 `patterns[id].trips[service]` is flat: trip start in seconds, run number, next trip. Starts can pass 24:00. Holidays are in `services[].add` and `drop`.
 
-**Timetable updates**: `timetable.yml` runs every morning and puts a tested, changed file on the `timetable-data` branch. The app
-fetches it from `raw.githubusercontent.com` and checks every trip (`TimetableUpdate.swift`) before saving it. A failed or bad
+**Timetable updates**: `timetable.yml` runs every morning and puts tested, changed files on the `timetable-data` branch. The app
+fetches `timetable.json` twice a day, and the other two only when that one is newer. It checks everything in them
+(`TimetableUpdate.swift`, `Surface.swift`, `TripTable.swift`) before saving them. A failed or bad
 download changes nothing. The dates inside decide which timetable is used, so a new one waits for its first day.
 - If the repo goes private, updates stop: the app uses what it has until that ends, then says it has no times. If it is renamed,
   GitHub answered at the old address of another renamed repo on 1 January 2027, but change the address in `TransitClient` too.
-- If a line gains or loses a station, rebuild `network.json` first. Copies of the app with the old map refuse the new file.
+- Older copies of the app read the same files. If a format has to change, publish it under a new name and keep the old one.
+- If a line gains or loses a station, change `network.json` first. Copies of the app with the old map refuse the new file.
 
 **Licence**: the City's Open Government Licence – Toronto asks for the sentence "Contains information licensed under the Open
 Government Licence – Toronto.", a link to the licence where possible, and no suggestion of official status. Settings > About has both.

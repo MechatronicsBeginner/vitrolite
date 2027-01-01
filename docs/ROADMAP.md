@@ -9,10 +9,10 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 3 | Live elevator outages | S | built; no elevator was out on 1 January 2027, so a real outage has not been seen on screen |
 | 4 | Home Screen widget | M | built; refresh timing and the Lock Screen need a phone |
 | 5 | Ride-along with "get off next stop" | M | |
-| 6 | Timetable data pipeline | M | subway fallback built and updates itself; load time on a phone, buses and the other files remain |
-| 7 | Bus and streetcar trip planning | L | needs 6 |
+| 6 | Timetable data pipeline | M | built and updates itself, buses and streetcars included; load time on a phone waits for TestFlight |
+| 7 | Bus and streetcar trip planning | L | ready to start: the trips are in `trips.json`, read by `TripTable.swift` |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
-| 9 | Alerts for your lines | M | |
+| 9 | Alerts for your lines | M | built; how late iOS makes them is unknown until a week on a phone |
 | 10 | Fares | S | needs 7 or 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
@@ -88,12 +88,14 @@ say which way a train goes. Each widget has its own station or single direction,
 Everything about scheduled buses and streetcars depends on this.
 - First measure: size of the TTC timetable after removing repeats, and load time on the phone. Write both down here
   before choosing between bundling it and downloading it. A private repo cannot serve downloads to the app.
-- A weekly Linux job rebuilds `network.json`, `stops.json`, `routes.json` and the new timetable file from City data,
-  and opens a pull request if they changed.
-- Replaces the third-party extracts credited in the README.
-- Measured 1 January 2027, subway and LRT only: 6,723 trips, 81 KB (27 KB zipped), so it is bundled. Buses and streetcars are
-  not measured yet. Load time on a phone waits for TestFlight.
-- `timetable.yml` rebuilds `timetable.json` every morning. Still to do: the same for `network.json`, `stops.json` and `routes.json`.
+- Built. Every morning `timetable.yml` rebuilds the subway timetable, stops, route names, night buses, streetcar lines and all trips.
+  The app downloads them, checks them and switches on their first day, without a restart.
+- `network.json` (subway and LRT stations) stays made by hand, because a new station also needs its name, its place on the map and
+  a step-free check. The morning job fails if the City's platforms stop matching it.
+- Measured 1 January 2027, subway and LRT only: 6,723 trips, 81 KB (27 KB zipped), so it is bundled.
+- Measured the same day, every route: 102,038 trips, 2.4 MB (318 KB zipped). Small enough to do both: `trips.json` is bundled, so
+  planning works at once and offline, and newer ones are downloaded. Nothing in the app reads it until item 7.
+  Load time: 0.34 seconds on a GitHub Linux machine, in a debug build. A phone waits for TestFlight.
 - Built. The app downloads the newest timetable, twice a day at most, so the fallback outlives the bundled one, which ends on
   13 February 2027. See "Timetable updates" in FEEDS.md. Proven only when the City posts the next one, about 11 February.
 - Built. Subway fallback: when every live subway source fails, station pages show the timetable's next trains, marked
@@ -122,6 +124,9 @@ Without a server, iOS chooses when the app may check in the background, so alert
 - Pick lines, days and hours. Checks when iOS allows, and always when the app opens.
 - The settings screen says plainly that alerts are not guaranteed.
 - If that proves too weak in a week of use, decide then whether a small server is worth it.
+- The settings screen lists the background checks iOS allowed in the past 7 days. Judge the week by that number.
+- Left for a real phone: the permission question, a check that iOS starts by itself, a banner on the Lock Screen, and a tap on it.
+- Subway and LRT only, with elevators as a choice. Streetcar and bus routes would need a route picker.
 
 ## 10. Fares
 - Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.
@@ -144,7 +149,7 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - "Closed" needs the live source to answer with no trains and the timetable to have a gap of over 90 minutes. A failed feed is
   reported as failed, and only adds what the timetable says. No trains while the timetable has some is reported as just that.
 - Station pages, the map, Arrivals and Plan then lead to the Blue Night routes nearby, with live times and no scheduled ones.
-- `night.json` lists each route's stops, not its times. `Tools/night.py` rebuilds it; that is not on the weekly job yet.
+- `surface.json` lists each night route's stops, not its times. It is rebuilt every morning.
 - Left: what `ntas` really answers overnight, seen at 3 a.m. Planning a night trip is item 7.
 
 ## 16. Vehicle pictures on the map
@@ -159,7 +164,7 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 
 ## 13. Follow the TTC's new stop IDs
 Background in FEEDS.md. Wrong times at the right stop would look live and break the "real data only" rule.
-- `stops.json` rebuilt from the City's file, keeping the old ID beside the new one. On 1 January 2027 that added 299
+- The stop list rebuilt from the City's file, keeping the old ID beside the new one. On 1 January 2027 that added 299
   stops and dropped 184.
 - The app works out which IDs the live feed is using from the distance between each trip's stops. If neither set fits, stop
   pages say so and show no times.

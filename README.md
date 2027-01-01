@@ -12,7 +12,7 @@ Named after the glass tile in the original 1954 subway stations.
 | **Arrivals** | A line diagram with every station and the trains moving along it |
 | **Plan** | Subway and LRT trips, with a step-free filter that avoids stations with an elevator out |
 | **Explore** | Places to eat, see and go out, sorted by the station you get off at |
-| **Saved** | Starred stations and stops, a stop finder, service alerts and line colour settings |
+| **Saved** | Starred stations and stops, a stop finder, service alerts, notifications for your lines, and line colour settings |
 
 ## Status
 
@@ -24,8 +24,7 @@ been compared against real trains.
 | --- | --- |
 | Check the train estimator against reality | Home Screen widget |
 | Ride-along with "get off next stop" | Bus and streetcar trip planning |
-| GO Transit and UP Express | Alerts for your lines |
-| Fares | |
+| GO Transit and UP Express | Fares |
 
 Details and what counts as done: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -80,7 +79,7 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
     Vitrolite/App        app state, colours, location
     Vitrolite/Map        Apple Maps layer and marker drawing
     Vitrolite/Screens    SwiftUI screens
-    Vitrolite/Resources  stations, running times, 9,109 stops, icon
+    Vitrolite/Resources  stations, running times, timetables, 9,224 stops, icon
     Tests                engine tests
     Tools/check.sh       tests and type checks without a Mac
     docs/ROADMAP.md      what comes next
@@ -88,7 +87,7 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
 
 ## Known limits
 
-- Trip plans cover the subway and LRT only. Adding buses and streetcars needs the full TTC timetable and a
+- Trip plans cover the subway and LRT only. The full TTC timetable is in the app; adding buses and streetcars still needs a
   schedule-based router such as RAPTOR.
 - GO Transit and UP Express are not included. Metrolinx requires registering for an API key.
 - Step-free information is in `Core/Network.swift`, checked on 1 January 2027 against the TTC's rail map of 10 December

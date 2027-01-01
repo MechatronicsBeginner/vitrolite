@@ -3,8 +3,16 @@ import WidgetKit
 
 @main
 struct VitroliteApp: App {
+    init() {
+        LineAlerts.shared.start()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "tryAlerts") { Task { await LineAlerts.shared.tryOut() } }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup { LaunchView() }
+            .backgroundTask(.appRefresh(LineAlerts.task)) { await LineAlerts.shared.check() }
     }
 }
 
@@ -56,6 +64,7 @@ struct RootView: View {
                 .tag(AppTab.explore)
             NavigationStack { SavedScreen() }
                 .tabItem { Label("Saved", systemImage: "star") }
+                .badge(model.unseenLineAlerts.count)
                 .tag(AppTab.saved)
         }
         // Live feeds run only while the app is on screen.
@@ -67,5 +76,6 @@ struct RootView: View {
         .onOpenURL { url in
             if let station = BoardChoice.station(in: url), model.network.stations[station] != nil { model.showOnMap(.station(station)) }
         }
+        .onChange(of: scenePhase) { if scenePhase == .background { model.lineAlerts.schedule() } }
     }
 }

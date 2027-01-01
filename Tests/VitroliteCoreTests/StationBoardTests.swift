@@ -6,7 +6,7 @@ final class StationBoardTests: XCTestCase {
         try! Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Vitrolite/Resources/\(name)"))
     }
     private let network = try! TransitNetwork(json: resource("network.json"))
-    private let timetable = try! JSONDecoder().decode(Timetable.self, from: resource("timetable.json"))
+    private let timetable = CoreTests.january
     private let monday = ISO8601DateFormatter().date(from: "2027-01-04T08:30:00-05:00")!
     private let night = ISO8601DateFormatter().date(from: "2027-01-05T03:00:00-05:00")!
 

@@ -82,12 +82,20 @@ actor Cooldown {
     }
 }
 
-/// Everything the app asks the TTC and Bike Share Toronto for, and the timetable file from our own repo.
+/// The stops can be replaced while the app runs, when the City publishes a new list.
+private actor StopBook {
+    /// The list, and a count of changes, so that an answer read with the last list is not reused.
+    private(set) var current: (numbers: StopNumbers, edition: Int)
+    init(_ stops: [Stop]) { current = (StopNumbers(stops), 0) }
+    func replace(with stops: [Stop]) { current = (StopNumbers(stops), current.edition + 1) }
+}
+
+/// Everything the app asks the TTC and Bike Share Toronto for, and the city files from our own repo.
 final class TransitClient: Sendable {
     typealias Fetch = @Sendable (URL) async throws -> Data
 
     private let network: TransitNetwork
-    private let stopNumbers: StopNumbers
+    private let stopBook: StopBook
     private let fetch: Fetch
     private let platforms = BatchCache<[Int]>(life: 15, size: 40)
     private let trips = ShortCache<StopTimes>(life: 25)
@@ -110,7 +118,7 @@ final class TransitClient: Sendable {
         backup = SubwayBackup(pause: retry) { try await fetch(Self.feedAddress("trips/subway")) }
         self.network = network
         self.lines = lines
-        stopNumbers = StopNumbers(stops)
+        stopBook = StopBook(stops)
         self.fetch = fetch
     }
 
@@ -227,10 +235,18 @@ final class TransitClient: Sendable {
         }
     }
 
-    func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try GTFSRealtime.alerts(try await feed("alerts/all"), now: now) }
+    func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try await Self.alerts(now: now, fetch: fetch) }
+
+    /// Needs no station or stop data, because in the background iOS gives the app only moments.
+    static func alerts(now: Date = Date(), fetch: Fetch = live) async throws -> [ServiceAlert] {
+        try GTFSRealtime.alerts(try await fetch(feedAddress("alerts/all")), now: now)
+    }
+
+    func use(_ stops: [Stop]) async { await stopBook.replace(with: stops) }
 
     func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
-        let all = try await trips.value("trips") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
+        let (stopNumbers, edition) = await stopBook.current
+        let all = try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
         guard let ids = all.ids else { throw TransitError.stopNumbersUnclear }
         guard stopNumbers.knows(stop, in: ids), let id = stop.feedID(ids) else { throw TransitError.stopNotCovered }
         return (all.byStop[id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
@@ -250,11 +266,11 @@ final class TransitClient: Sendable {
     private func feed(_ path: String) async throws -> Data { try await fetch(Self.feedAddress(path)) }
     private static func feedAddress(_ path: String) -> URL { URL(string: "https://gtfsrt.ttc.ca/\(path)?format=binary")! }
 
-    // MARK: Timetable
+    // MARK: City files
 
-    /// The newest timetable file, which this repo's Timetable workflow publishes. The City only offers a 60 MB zip.
-    func timetableFile() async throws -> Data {
-        try await fetch(URL(string: "https://raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/timetable.json")!)
+    /// The newest copy of a file which this repo's Timetable workflow publishes. The City only offers a 60 MB zip.
+    func cityFile(_ name: String) async throws -> Data {
+        try await fetch(URL(string: "https://raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/\(name)")!)
     }
 
     // MARK: Bike Share

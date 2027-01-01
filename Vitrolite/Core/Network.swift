@@ -54,7 +54,7 @@ struct Pattern: Identifiable, Hashable, Sendable {
     }
 }
 
-struct StreetcarRoute: Identifiable, Sendable {
+struct StreetcarRoute: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let path: [Coordinate]
@@ -74,7 +74,6 @@ enum StepFree: Sendable {
 struct TransitNetwork: Sendable {
     let stations: [String: Coordinate]
     let patterns: [Pattern]
-    let streetcars: [StreetcarRoute]
     let stationNames: [String]
     private let byID: [String: Pattern]
     private let byPlatform: [String: String]
@@ -89,18 +88,13 @@ struct TransitNetwork: Sendable {
     init(json: Data) throws {
         struct File: Decodable {
             struct P: Decodable { let line: TransitLine; let stops: [String]; let names: [String]; let t: [Double] }
-            struct S: Decodable { let name: String; let path: [[Double]] }
             let stations: [String: [Double]]
             let patterns: [String: P]
-            let streetcars: [String: S]
         }
         let file = try JSONDecoder().decode(File.self, from: json)
         stations = file.stations.compactMapValues { $0.count == 2 ? Coordinate(lat: $0[0], lon: $0[1]) : nil }
         patterns = file.patterns
             .map { Pattern(id: $0.key, line: $0.value.line, platforms: $0.value.stops, stations: $0.value.names, minutes: $0.value.t) }
-            .sorted { $0.id < $1.id }
-        streetcars = file.streetcars
-            .map { StreetcarRoute(id: $0.key, name: $0.value.name, path: $0.value.path.map { Coordinate(lat: $0[0], lon: $0[1]) }) }
             .sorted { $0.id < $1.id }
         stationNames = stations.keys.sorted()
         byID = Dictionary(uniqueKeysWithValues: patterns.map { ($0.id, $0) })
@@ -158,19 +152,16 @@ struct Stop: Identifiable, Hashable, Codable, Sendable {
         return saved.map { listed[$0.code] ?? $0 }
     }
 
-    /// The bundled file stores each stop as [old ID or "", code, name, latitude, longitude], then the new ID if it is not the code.
-    static func load(json: Data) throws -> [Stop] {
-        struct Row: Decodable {
-            let stop: Stop
-            init(from decoder: Decoder) throws {
-                var c = try decoder.unkeyedContainer()
-                let old = try c.decode(String.self)
-                stop = Stop(code: try c.decode(String.self), name: try c.decode(String.self),
-                            coordinate: Coordinate(lat: try c.decode(Double.self), lon: try c.decode(Double.self)),
-                            oldID: old.isEmpty ? nil : old, newID: c.isAtEnd ? nil : try c.decode(String.self))
-            }
+    /// How surface.json stores a stop: [old ID or "", code, name, latitude, longitude], then the new ID if it is not the code.
+    struct Row: Decodable {
+        let stop: Stop
+        init(from decoder: Decoder) throws {
+            var c = try decoder.unkeyedContainer()
+            let old = try c.decode(String.self)
+            stop = Stop(code: try c.decode(String.self), name: try c.decode(String.self),
+                        coordinate: Coordinate(lat: try c.decode(Double.self), lon: try c.decode(Double.self)),
+                        oldID: old.isEmpty ? nil : old, newID: c.isAtEnd ? nil : try c.decode(String.self))
         }
-        return try JSONDecoder().decode([Row].self, from: json).map(\.stop)
     }
 
     /// Matches every word in the stop's name, or the number on the pole.

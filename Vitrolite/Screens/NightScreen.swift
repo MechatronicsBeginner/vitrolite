@@ -41,7 +41,7 @@ struct NightBuses: View {
     @State private var problem: String?
 
     var body: some View {
-        let options = model.night?.options(near: near) ?? []
+        let options = model.night.options(near: near)
         let shown = onlyLive ? options.filter { times?[$0.id] != nil } : options
         VStack(alignment: .leading, spacing: 14) {
             if !onlyLive || !shown.isEmpty {
@@ -106,7 +106,7 @@ struct NightDetail: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                 firstTrains
                 Text("Routes").font(.headline).accessibilityAddTraits(.isHeader)
-                ForEach(model.night?.routes ?? [], id: \.self) { route in
+                ForEach(model.night.routes, id: \.self) { route in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(route).font(.title3.weight(.bold)).frame(minWidth: 46, alignment: .leading)
                         Text(model.routeNames[route] ?? "")

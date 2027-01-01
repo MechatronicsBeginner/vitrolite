@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Rebuilds Vitrolite/Resources/timetable.json: subway and LRT departures from the City's official TTC timetable.
+"""Subway and LRT departures (timetable.json) from the City's official TTC timetable. Run by Tools/refresh.py.
 
-    Tools/timetable.py            download the newest timetable, then rebuild
-    Tools/timetable.py FILE.zip   rebuild from a copy already here
-The format is described in docs/FEEDS.md. Stops with an error, and writes nothing, if the data looks wrong.
+The format is described in docs/FEEDS.md. Stops with an error if the data looks wrong.
 """
-import csv, datetime, io, json, pathlib, sys, tempfile, urllib.request, zipfile
+import csv, io, json, pathlib, sys, tempfile, urllib.request, zipfile
 from collections import Counter, defaultdict
 
 PACKAGE = "merged-gtfs-ttc-routes-and-schedules"
@@ -33,6 +31,19 @@ def download():
 def seconds(text):
     h, m, s = text.split(":")
     return int(h) * 3600 + int(m) * 60 + int(s)
+
+
+def calendar(rows, used):
+    """The days each of the `used` services runs. `rows` reads one of the City's files."""
+    services = {c["service_id"]: {"days": "".join(c[d] for d in DAYS), "from": c["start_date"], "to": c["end_date"], "add": [], "drop": []}
+                for c in rows("calendar.txt") if c["service_id"] in used}
+    for c in rows("calendar_dates.txt"):
+        if c["service_id"] in used:
+            s = services.setdefault(c["service_id"], {"days": "0000000", "from": c["date"], "to": c["date"], "add": [], "drop": []})
+            s["add" if c["exception_type"] == "1" else "drop"].append(c["date"])
+    for s in services.values():
+        s["add"].sort(); s["drop"].sort()
+    return services
 
 
 def build(path, published):
@@ -73,16 +84,7 @@ def build(path, published):
         number = runs[key].setdefault(run, len(runs[key]))
         departures[key][service].append((start, number))
 
-    used = {service for _, service in trips.values()}
-    services = {c["service_id"]: {"days": "".join(c[d] for d in DAYS), "from": c["start_date"], "to": c["end_date"], "add": [], "drop": []}
-                for c in rows("calendar.txt") if c["service_id"] in used}
-    for c in rows("calendar_dates.txt"):
-        if c["service_id"] in used:
-            s = services.setdefault(c["service_id"], {"days": "0000000", "from": c["date"], "to": c["date"], "add": [], "drop": []})
-            s["add" if c["exception_type"] == "1" else "drop"].append(c["date"])
-    for s in services.values():
-        s["add"].sort(); s["drop"].sort()
-
+    services = calendar(rows, {service for _, service in trips.values()})
     print("published", published, "| trips", len(trips), "| left out", unmatched)
     print("services", json.dumps(services))
     print("platforms not in network.json:", unknown.most_common(20))
@@ -100,17 +102,3 @@ def merge(new, old, today):
     """The City publishes the next timetable before it starts, so the one still running is kept until it ends."""
     return [p for p in old if p["from"] < new["from"] and p["to"] >= today] + [new]
 
-
-if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        result = build(sys.argv[1], "")  # no date, so the app prefers a downloaded copy
-    else:
-        file, published = download()
-        result = build(file.name, published)
-    out = RESOURCES / "timetable.json"
-    old = json.loads(out.read_text())["periods"] if out.exists() else []
-    today = datetime.date.today() - datetime.timedelta(days=1)  # trains after midnight belong to the day before
-    periods = merge(result, old, today.strftime("%Y%m%d"))
-    print("periods", [(p["from"], p["to"]) for p in periods])
-    out.write_text(json.dumps({"source": "City of Toronto Open Data, " + PACKAGE, "periods": periods}, separators=(",", ":"), sort_keys=True) + "\n")
-    print("wrote", out.stat().st_size, "bytes")

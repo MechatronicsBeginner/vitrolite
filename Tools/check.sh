@@ -32,7 +32,7 @@ fi
 
 cd "$ROOT"
 OUT=/tmp/vitrolite-check; mkdir -p $OUT/mod; rm -rf $OUT/src; mkdir -p $OUT/src
-for m in CoreLocation UIKit MapKit SwiftUI AppIntents WidgetKit; do
+for m in CoreLocation UIKit MapKit SwiftUI AppIntents WidgetKit UserNotifications BackgroundTasks; do
   f=Tools/AppleStubs/$m.swift
   [ $OUT/mod/$m.swiftmodule -nt $f ] || swiftc -emit-module -parse-as-library -swift-version 5 -module-name $m $f -I $OUT/mod -o $OUT/mod/$m.swiftmodule
 done
