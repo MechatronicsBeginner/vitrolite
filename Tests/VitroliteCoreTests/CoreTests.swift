@@ -6,7 +6,10 @@ final class CoreTests: XCTestCase {
     static func resource(_ name: String) -> Data { try! Data(contentsOf: root.appendingPathComponent("Vitrolite/Resources/\(name)")) }
     static func fixture(_ name: String) -> Data { try! Data(contentsOf: root.appendingPathComponent("Tests/VitroliteCoreTests/Fixtures/\(name)")) }
     static let network = try! TransitNetwork(json: resource("network.json"))
-    static let stops = try! Stop.load(json: resource("stops.json"))
+    static let surface = try! SurfaceFile(checking: resource("surface.json"), now: Date()).network(on: Date())
+    static let stops = surface.stops
+    /// The City's real timetable for 3 January to 13 February 2027. Tests that name a date use this, because the bundled one is replaced.
+    static let january = try! JSONDecoder().decode(Timetable.self, from: Data(contentsOf: root.appendingPathComponent("Tests/VitroliteCoreTests/Fixtures/timetable-2027-01.json")))
     let now = Date(timeIntervalSince1970: 1_798_784_100)
     var network: TransitNetwork { Self.network }
 
@@ -89,7 +92,7 @@ final class CoreTests: XCTestCase {
 
     func testNetwork() {
         XCTAssertEqual(network.patterns.count, 10)
-        XCTAssertEqual(Self.stops.count, 9224)
+        XCTAssertTrue((8000...11000).contains(Self.stops.count))
         for p in network.patterns {
             XCTAssertEqual(p.stations.count, p.minutes.count)
             XCTAssertEqual(p.stations.count, p.platforms.count)
@@ -206,7 +209,7 @@ final class CoreTests: XCTestCase {
 
     /// Every route on the TTC's Blue Night Network map of 10 December 2026.
     func testBlueNightRoutesHaveNames() throws {
-        let names = try JSONDecoder().decode([String: String].self, from: Self.resource("routes.json"))
+        let names = Self.surface.routeNames
         let night = [300, 301, 304, 305, 306, 307, 310, 312, 315, 316, 320, 322, 324, 325, 329, 334, 335, 336, 337, 339, 340, 341,
                      343, 345, 352, 353, 354, 363, 365, 373, 384, 385, 386, 395, 396].map(String.init)
         XCTAssertEqual(night.filter { names[$0] == nil }, [])

@@ -62,9 +62,9 @@ struct NightTimes: Hashable, Sendable {
     let minutes: [Int]
 }
 
-/// The TTC's Blue Night routes, 300 to 396, which run when the subway does not. Made by Tools/night.py.
+/// The TTC's Blue Night routes, 300 to 396, which run when the subway does not. From surface.json.
 struct NightNetwork: Sendable {
-    private struct Row: Decodable {
+    struct Row: Decodable {
         let route: String, direction: String, poles: [String]
         init(from decoder: Decoder) throws {
             var c = try decoder.unkeyedContainer()
@@ -75,9 +75,9 @@ struct NightNetwork: Sendable {
     /// Route numbers in order.
     let routes: [String]
 
-    init(json: Data, stops: [Stop]) throws {
+    init(_ list: [Row], stops: [Stop]) {
         let byPole = Dictionary(stops.map { ($0.code, $0) }, uniquingKeysWith: { a, _ in a })
-        rows = try JSONDecoder().decode([Row].self, from: json).map { ($0.route, $0.direction, $0.poles.compactMap { byPole[$0] }) }
+        rows = list.map { ($0.route, $0.direction, $0.poles.compactMap { byPole[$0] }) }
         routes = Set(rows.map(\.route)).sorted()
     }
 
