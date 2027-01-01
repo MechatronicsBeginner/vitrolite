@@ -27,7 +27,7 @@ jobs:
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60 # the full set of pictures took 22 minutes before the last ones were added
     steps:
       - uses: actions/checkout@v4
@@ -67,8 +67,13 @@ jobs:
             xcrun simctl terminate "$PHONE" $APP || true
             xcrun simctl launch "$PHONE" $APP "$@"
             sleep "$wait"
-            xcrun simctl io "$PHONE" screenshot "screens/$name.png"
-            sips -Z 1100 "screens/$name.png" > /dev/null
+            # An iOS 27 simulator is slow for its first minutes. A picture under 30 KB is a blank screen, so look again.
+            for try in 1 2 3 4 5 6 7 8 9 10; do
+              xcrun simctl io "$PHONE" screenshot "screens/$name.png" && sips -Z 1100 "screens/$name.png" > /dev/null &&
+                [ "$(stat -f %z "screens/$name.png")" -gt 30000 ] && return 0
+              sleep 15
+            done
+            echo "::warning::$name stayed blank"
           }
           photo first-launch 15 -tab map # the first ever launch is the slowest, so it gets its own picture
           for look in light dark large; do
@@ -147,7 +152,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.testflight || contains(github.event.head_commit.message, '[testflight]'))
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
     steps:

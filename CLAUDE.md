@@ -83,7 +83,12 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Title Case for titles, section headers and buttons; sentences for messages. Sheets have a Close or Cancel button, top left.
 - Check `[shots]` in light, dark and large before calling a screen done.
 
+## Apple versions
+- iOS 27 and newer only (peter, 1 January 2027), built with Xcode 27 on GitHub's standard `xcode-27` machine, which is free while the repo
+  is public. Apple takes only builds made with the iOS 27 tools from April 2027. Do not add `#available` for anything older.
+
 ## Traps already hit
+- A new iOS 27 simulator shows blank screens for its first five minutes or so. The workflow looks again until a picture has something in it.
 - Two files may not share a name, even in different folders.
 - Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them, or change a file's format there: publish a new name.
 - Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
