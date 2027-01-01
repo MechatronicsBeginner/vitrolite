@@ -101,6 +101,7 @@ public extension View {
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }
   func task(_ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }; func task<T: Equatable>(id: T, _ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }
   func tabItem<V: View>(@ViewBuilder _ l: () -> V) -> some View { Mod() }; func tag<V: Hashable>(_ v: V) -> some View { Mod() }
+  func id<ID: Hashable>(_ id: ID) -> some View { Mod() }
   func foregroundStyle<S: ShapeStyle>(_ s: S) -> some View { Mod() }; func font(_ f: Font?) -> some View { Mod() }; func monospacedDigit() -> some View { Mod() }; func fontWeight(_ w: Font.Weight?) -> some View { Mod() }
   func padding(_ l: CGFloat) -> some View { Mod() }; func padding(_ e: Edge.Set = .all, _ l: CGFloat? = nil) -> some View { Mod() }; func ignoresSafeArea(edges: Edge.Set = .all) -> some View { Mod() }
   func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, alignment: Alignment = .center) -> some View { Mod() }

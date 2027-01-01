@@ -94,10 +94,10 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
   2026. Only Islington, King (both due in 2027) and Old Mill (2028) are not step-free; update the list when they open.
 - An elevator outage rules out the whole station, even if another elevator there still works.
 - `ntas.ttc.ca` is public but undocumented, and can change without notice.
-- Stations and running times are from November 2026, bus stops from March 2026.
+- Stations and running times are from November 2026, bus and streetcar stops from the City's file of 31 December 2026.
 
 ## Credits
 
 Contains information licensed under the Open Government Licence – Toronto. Station order and running times come from the
-City's TTC timetable, as extracted by github.com/32teeth/live-streetcar-subway-ttc (CC BY-SA 4.0); stops and routes via
-github.com/lucasygu/ttc (MIT). Not affiliated with the TTC.
+City's TTC timetable, as extracted by github.com/32teeth/live-streetcar-subway-ttc (CC BY-SA 4.0); stops come from the City's
+timetable itself, with their older IDs and the route names via github.com/lucasygu/ttc (MIT). Not affiliated with the TTC.

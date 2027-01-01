@@ -216,7 +216,7 @@ struct StopDetail: View {
             VStack(alignment: .leading, spacing: 14) {
                 Button(model.isSaved(stop) ? "Saved" : "Save This Stop", systemImage: model.isSaved(stop) ? "star.fill" : "star") { model.toggle(stop: stop) }
                     .buttonStyle(.bordered)
-                StopArrivals(stop: stop)
+                StopArrivals(stop: stop).id(stop) // never the last stop's times while these load
             }
             .padding(16)
         }

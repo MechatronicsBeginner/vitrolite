@@ -96,18 +96,18 @@ final class AppModel {
         #if DEBUG
         // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
         pretendNow = UserDefaults.standard.string(forKey: "scheduledAt").flatMap { ISO8601DateFormatter().date(from: $0) }
-        client = pretendNow == nil ? TransitClient(network: network) : TransitClient(network: network) { url in
+        client = pretendNow == nil ? TransitClient(network: network, stops: stops) : TransitClient(network: network, stops: stops) { url in
             if url.host == "ntas.ttc.ca" || url.path.hasPrefix("/trips/subway") { throw URLError(.cannotConnectToHost) }
             return try await TransitClient.live(url)
         }
         #else
-        client = TransitClient(network: network)
+        client = TransitClient(network: network, stops: stops)
         #endif
         planner = TripPlanner(network: network)
         func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
         layers = Store.load("layers") ?? MapLayers()
         savedStations = (Store.load("stations") ?? ["Union", "Bloor-Yonge", "St George"]).filter { network.stations[$0] != nil }
-        savedStops = Store.load("stops") ?? []
+        savedStops = Stop.refresh(Store.load("stops") ?? [], from: stops)
         line = Store.load("line") ?? .one
         origin = known(Store.load("origin") ?? "Union", or: "Union")
         destination = known(Store.load("destination") ?? "Aga Khan Park & Museum", or: "Kennedy")

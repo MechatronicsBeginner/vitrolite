@@ -26,10 +26,11 @@ final class CoreTests: XCTestCase {
     }
 
     func testArrivals() throws {
-        let stops = try GTFSRealtime.arrivals(Self.fixture("trips.pb"))
-        XCTAssertEqual(stops["11187"]?.map(\.route), ["304", "504"])
-        XCTAssertEqual(stops["11187"]?.map { $0.minutes(from: now) }, [1, 6])
-        XCTAssertNil(stops["x"], "stops without data are dropped")
+        let trips = try GTFSRealtime.surfaceTrips(Self.fixture("trips.pb"))
+        XCTAssertEqual(trips.map(\.route), ["504", "304"])
+        XCTAssertEqual(trips.map(\.vehicle), ["4504", ""])
+        XCTAssertEqual(trips.map { $0.calls.map(\.stop) }, [["11187", "10442"], ["11187"]], "stops without data are dropped")
+        XCTAssertEqual(trips.map { $0.calls[0].time.timeIntervalSince(now) }, [400, 100])
     }
 
     func testAlerts() throws {
@@ -88,7 +89,7 @@ final class CoreTests: XCTestCase {
 
     func testNetwork() {
         XCTAssertEqual(network.patterns.count, 10)
-        XCTAssertEqual(Self.stops.count, 9109)
+        XCTAssertEqual(Self.stops.count, 9224)
         for p in network.patterns {
             XCTAssertEqual(p.stations.count, p.minutes.count)
             XCTAssertEqual(p.stations.count, p.platforms.count)
@@ -114,8 +115,8 @@ final class CoreTests: XCTestCase {
     }
 
     func testStopSearch() {
-        XCTAssertEqual(Stop.search("15648", in: Self.stops).map(\.id), ["11187"])
-        XCTAssertTrue(Stop.search("king spadina", in: Self.stops).contains { $0.id == "11187" })
+        XCTAssertEqual(Stop.search("15648", in: Self.stops).map(\.id), ["15648"])
+        XCTAssertTrue(Stop.search("king spadina", in: Self.stops).contains { $0.id == "15648" })
         XCTAssertTrue(Stop.search("  ", in: Self.stops).isEmpty)
     }
 
@@ -253,8 +254,8 @@ final class CoreTests: XCTestCase {
 
     func testClient() async throws {
         let log = Log(), network = network, now = now
-        let pb = ["vehicles/position": Self.fixture("vehicles.pb"), "trips/update": Self.fixture("trips.pb"), "alerts/all": Self.fixture("alerts.pb")]
-        let client = TransitClient(network: network) { url in
+        let pb = ["vehicles/position": Self.fixture("vehicles.pb"), "alerts/all": Self.fixture("alerts.pb")]
+        let client = TransitClient(network: network, stops: []) { url in
             await log.add(url)
             if url.host == "ntas.ttc.ca" {
                 return Self.trains("2, 7, 12", at: url)
@@ -278,9 +279,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(bikes.map { [$0.bikes, $0.ebikes, $0.docks] }, [[10, 2, 33]])
         let vehicles = try await client.vehicles(now: now)
         XCTAssertEqual(vehicles.count, 2)
-        let stop = Self.stops.first { $0.id == "11187" }!
-        let arrivals = try await client.arrivals(at: stop, now: now)
-        XCTAssertEqual(arrivals.count, 2)
     }
 
     /// The TTC's answer for every platform in the address, which are separated by "|".
@@ -291,28 +289,28 @@ final class CoreTests: XCTestCase {
 
     func testPlatformLeftOutIsNoAnswerNotNoTrains() async {
         let vaughan = network.pattern("1:0")!, platform = vaughan.platforms[vaughan.boardingIndex("Union")!]
-        let client = TransitClient(network: network) { _ in Data(#"[{"line":"1","nextTrains":"","stopCode":"\#(platform)"}]"#.utf8) }
+        let client = TransitClient(network: network, stops: []) { _ in Data(#"[{"line":"1","nextTrains":"","stopCode":"\#(platform)"}]"#.utf8) }
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": [], "1:1": nil])
     }
 
     func testRefusalPausesThenTriesOnceMore() async {
         let start = Date()
-        let recovering = TransitClient(network: network, cooldown: 0.3) { url in
+        let recovering = TransitClient(network: network, stops: [], cooldown: 0.3) { url in
             if Date().timeIntervalSince(start) < 0.2 { throw TransitError.server("ntas.ttc.ca", 403) }
             return Self.trains("3", at: url)
         }
         let union = await recovering.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": [3], "1:1": [3]])
 
-        let refusing = TransitClient(network: network, cooldown: 0.01) { _ in throw TransitError.server("ntas.ttc.ca", 403) }
+        let refusing = TransitClient(network: network, stops: [], cooldown: 0.01) { _ in throw TransitError.server("ntas.ttc.ca", 403) }
         do { _ = try await refusing.trainPositions(on: network.patterns(on: .four)); XCTFail("should throw") } catch {
             guard case TransitError.refused = error else { return XCTFail("the screen should say why: \(error)") }
         }
     }
 
     func testDeadFeedIsReportedNotHidden() async {
-        let client = TransitClient(network: network) { _ in throw URLError(.notConnectedToInternet) }
+        let client = TransitClient(network: network, stops: []) { _ in throw URLError(.notConnectedToInternet) }
         do { _ = try await client.trainPositions(on: network.patterns); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
         let union = await client.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": nil, "1:1": nil])

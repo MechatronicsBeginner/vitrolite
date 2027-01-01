@@ -34,8 +34,7 @@ apart, then the last good one is used while the feed's own clock says it is unde
 platforms are dropped. A platform it leaves out is "no answer", never "no trains". The screen says the backup is in use.
 `LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.
 
-**Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
-number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
+**Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` is in one of two sets, see "Stop IDs" below. Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
 
 **Arrivals**: a trip's first stop often has only a departure. Relationship 1 is skipped, 2 is no data.
 
@@ -49,11 +48,20 @@ first, and later names are directions. Trust the name over the `stop_id`s: Museu
 **Route names**: `routes.json` came from an extract that lacked 15 routes, the new 345 and 373 night buses among them. Added on
 1 January 2027 from ttc.ca, and every bus and streetcar name matched the City timetable that day. The TTC's maps are its copyright: cite them by title and date, never commit them.
 
-**Stop IDs are changing.** In the City timetable posted 31 December 2026, for service from 3 January 2027, every `stop_id` is the
-number on the pole. `stops.json` has the older IDs, and the feed still used those early on 1 January 2027. 5,370 IDs exist in both
-sets but mean different stops, typically 12 km apart. If the live feed switches, the app would show another stop's times with no error.
+**Stop IDs changed.** The City timetable posted 31 December 2026, for service from 3 January 2027, gives every stop a new
+`stop_id`: the number on the pole, except for 8 stops (43285 to 43292). The arrivals feed switched early, on 1 January 2027:
+old IDs at about 1:15 a.m., new ones by 9:31 a.m. (1,268 trips read as new, none as old, 108 could not tell; 20 of its 8,068 stops are not in `stops.json`).
+5,370 IDs exist in both sets but mean different stops, typically 12 km apart. The 234 subway and LRT platforms kept theirs.
+- The pole number is the steady one: 8,925 of the old list's 9,109 are in the new file, none more than 200 m away. Saved stops use it.
+- `StopNumbers` reads each trip's stops with both sets. Stops in a row are under 1.5 km apart in the right set and scattered in
+  the wrong one. Tried on all 93,218 bus and streetcar trips in the City's file: no trip chose the wrong set, and 0.04% could not tell.
+- It needs 5 trips and 95% agreement. Otherwise, as in a half-finished change, stop pages show no times and say why.
+- It uses the arrivals feed alone, so it holds if the vehicles feed changes on another day.
+- 299 stops have no old ID here, so they would say they are not covered if the feed went back.
+- To see what the feed uses now: run the Build workflow with "live" ticked, or push a commit with `[live]`. It sends one request.
 
-**Files**: `stops.json` rows are `[id, code, name, lat, lon]`. `network.json` patterns are keyed `line:direction` with
+**Files**: `stops.json` rows are `[old ID, pole number, name, lat, lon]`, plus the new ID where it is not the pole number. `Tools/stops.py`
+rebuilds it from the City's zip. `network.json` patterns are keyed `line:direction` with
 `stops` (platforms), `names` and `t` (minutes from the start).
 
 `timetable.json` is made by `Tools/timetable.py` from the City's zip: subway and LRT only, 81 KB. `periods` holds one or two

@@ -139,19 +139,35 @@ struct TransitNetwork: Sendable {
 
 /// A bus or streetcar stop.
 struct Stop: Identifiable, Hashable, Codable, Sendable {
-    let id: String
+    /// The number on the pole. It stayed the same when the TTC changed its stop IDs, so it is what the app remembers a stop by.
     let code: String
     let name: String
     let coordinate: Coordinate
+    /// The TTC's ID before 3 January 2027. Nil for stops the app did not know then.
+    var oldID: String?
+    /// The TTC's ID since then, where it is not simply the pole number.
+    var newID: String?
 
-    /// The bundled file stores each stop as [id, code, name, latitude, longitude].
+    var id: String { code }
+    /// What the live feed calls this stop.
+    func feedID(_ ids: StopIDs) -> String? { ids == .old ? oldID : newID ?? code }
+
+    /// Saved stops as the current list has them, matched by pole number. One that is no longer listed is kept as it was.
+    static func refresh(_ saved: [Stop], from stops: [Stop]) -> [Stop] {
+        let listed = Dictionary(stops.map { ($0.code, $0) }, uniquingKeysWith: { a, _ in a })
+        return saved.map { listed[$0.code] ?? $0 }
+    }
+
+    /// The bundled file stores each stop as [old ID or "", code, name, latitude, longitude], then the new ID if it is not the code.
     static func load(json: Data) throws -> [Stop] {
         struct Row: Decodable {
             let stop: Stop
             init(from decoder: Decoder) throws {
                 var c = try decoder.unkeyedContainer()
-                stop = Stop(id: try c.decode(String.self), code: try c.decode(String.self), name: try c.decode(String.self),
-                            coordinate: Coordinate(lat: try c.decode(Double.self), lon: try c.decode(Double.self)))
+                let old = try c.decode(String.self)
+                stop = Stop(code: try c.decode(String.self), name: try c.decode(String.self),
+                            coordinate: Coordinate(lat: try c.decode(Double.self), lon: try c.decode(Double.self)),
+                            oldID: old.isEmpty ? nil : old, newID: c.isAtEnd ? nil : try c.decode(String.self))
             }
         }
         return try JSONDecoder().decode([Row].self, from: json).map(\.stop)
