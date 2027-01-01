@@ -9,29 +9,30 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           cat > /tmp/p.py <<'P'
-          import csv,io,json,urllib.request,zipfile,collections
+          import csv,io,json,re,urllib.request,zipfile,statistics as st,math,collections
+          get=lambda u:urllib.request.urlopen(u,timeout=200).read()
           A="https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=merged-gtfs-ttc-routes-and-schedules"
-          r=json.load(urllib.request.urlopen(A,timeout=60))["result"]["resources"]
-          r=max((x for x in r if x["format"].upper()=="ZIP"),key=lambda x:x.get("last_modified") or x["created"]); print("SOURCE",r.get("last_modified"))
-          z=zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(r["url"],timeout=300).read()))
-          rows=lambda n:csv.DictReader(io.TextIOWrapper(z.open(n),"utf-8-sig"))
-          app=json.load(open("Vitrolite/Resources/routes.json")); stops={s[0]:s for s in json.load(open("Vitrolite/Resources/stops.json"))}
-          names={}; short={}
-          for x in rows("routes.txt"): names[x["route_short_name"]]=(x["route_long_name"],x["route_type"],x["route_id"]); short[x["route_id"]]=x["route_short_name"]
-          print("IDDIFF",[k for k,v in names.items() if k!=v[2]][:20])
-          for k,v in sorted(names.items()):
-            if (app.get(k) or "").lower()!=v[0].lower(): print("NAME",k,"| app:",app.get(k),"| city:",v[0])
-          print("GONE",{k:v for k,v in app.items() if k not in names})
-          print("NIGHT",sorted(k for k in names if len(k)==3 and k[0]=="3"), "TYPE0",[k for k,v in names.items() if v[1]=="0"])
-          trip={x["trip_id"]:short[x["route_id"]] for x in rows("trips.txt")}
-          used=collections.defaultdict(set)
-          for x in rows("stop_times.txt"): used[x["stop_id"]].add(trip[x["trip_id"]])
-          city={x["stop_id"]:x for x in rows("stops.txt")}
-          net={p for v in json.load(open("Vitrolite/Resources/network.json"))["patterns"].values() for p in v["stops"]}
-          miss=[s for s in used if s not in stops and s not in net]
-          moved=[s for s in used if s in stops and abs(float(city[s]["stop_lat"])-stops[s][3])+abs(float(city[s]["stop_lon"])-stops[s][4])>.0005]
-          print("STOPS used",len(used),"missing from app",len(miss),"moved 50m+",len(moved),"app stops unused now",len([s for s in stops if s not in used]))
-          c=collections.Counter(r for s in miss for r in used[s]); print("MISSBYROUTE",c.most_common(30))
-          print("MISSNIGHT",len([s for s in miss if any(len(r)==3 and r[0]=="3" for r in used[s])]))
+          r=[x for x in json.loads(get(A))["result"]["resources"] if x["format"].upper()=="ZIP"]
+          r=max(r,key=lambda x:x.get("last_modified") or x["created"])
+          z=zipfile.ZipFile(io.BytesIO(get(r["url"])))
+          new={x["stop_id"]:(x["stop_code"],x["stop_name"],float(x["stop_lat"]),float(x["stop_lon"])) for x in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"),"utf-8-sig"))}
+          old={s[0]:tuple(s[1:5]) for s in json.load(open("Vitrolite/Resources/stops.json"))}
+          def d(a,b): return math.hypot((a[2]-b[2])*111200,(a[3]-b[3])*80400)
+          both=[i for i in old if i in new]; print("SAMEID",len(both),"same code",sum(old[i][0]==new[i][0] for i in both),"median m",round(st.median(d(old[i],new[i]) for i in both)))
+          nc=collections.defaultdict(list)
+          for i,v in new.items(): nc[v[0]].append(v)
+          m=[min(d(v,w) for w in nc[v[0]]) for v in old.values() if v[0] in nc]
+          print("SAMECODE",len(m),"of",len(old),"within 30m",sum(x<30 for x in m),"codes repeated in new",sum(len(v)>1 for v in nc.values()),"blank",len(nc.get("",[])))
+          oc={v[0] for v in old.values()}; print("NEWCODES",sum(v[0] not in oc for v in new.values()))
+          print("EXAMPLE",[(i,old[i],new[i]) for i in both[:3]])
+          t=get("https://gtfsrt.ttc.ca/vehicles/position").decode()
+          da,db,n=[],[],0
+          for e in t.split("entity {")[1:]:
+              la,lo,s=(re.search(k,e) for k in (r"latitude: ([-.0-9]+)",r"longitude: ([-.0-9]+)",r'stop_id: "(\w+)"'))
+              if not(la and lo and s): continue
+              n+=1; p=(0,0,float(la[1]),float(lo[1])); i=s[1]
+              if i in old: da.append(d(p,old[i]))
+              if i in new: db.append(d(p,new[i]))
+          for k,v in ("APP",da),("CITY",db): print("LIVE",k,"vehicles",n,"ids found",len(v),"median m to its stop",round(st.median(v)) if v else None,"within 500m",sum(x<500 for x in v))
           P
           python3 /tmp/p.py
