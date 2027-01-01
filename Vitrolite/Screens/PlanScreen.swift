@@ -60,12 +60,12 @@ struct PlanScreen: View {
                 }
                 .buttonStyle(.borderless) // or a tap anywhere in the row would press all three
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 10) { choices }
+                    HStack(spacing: 8) { choices }
                     VStack(alignment: .leading, spacing: 10) { choices }
                 }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline)
             } footer: {
                 if model.stepFreeOnly { Text("Uses only stations, stops and vehicles the TTC marks as accessible. Sidewalks are not checked, and many streetcar stops are not accessible.") }
             } }
@@ -130,15 +130,19 @@ struct PlanScreen: View {
         @Bindable var model = model
         Button { pickingTime = true } label: {
             HStack(spacing: 6) {
-                Image(systemName: "clock").accessibilityHidden(true)
+                // A date needs the room more than the picture does.
+                if when == .now { Image(systemName: "clock").accessibilityHidden(true) }
                 Text(when == .now ? "Leave Now" : (when == .depart ? "Depart " : "Arrive by ") + Clock.moment(time, now: Date()))
                     .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: !textSize.isAccessibilitySize, vertical: false) // never "8:3…": the chips go below each other instead
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).accessibilityHidden(true)
             }
             .frame(minHeight: 30)
         }
         .accessibilityHint("Changes when to leave or arrive")
-        Toggle(isOn: $model.stepFreeOnly) { Label("Step-Free", systemImage: "figure.roll").frame(minHeight: 30) }
+        Toggle(isOn: $model.stepFreeOnly) {
+            HStack(spacing: 6) { Image(systemName: "figure.roll").accessibilityHidden(true); Text("Step-Free").fixedSize() }.frame(minHeight: 30)
+        }
             .toggleStyle(.button)
     }
 
