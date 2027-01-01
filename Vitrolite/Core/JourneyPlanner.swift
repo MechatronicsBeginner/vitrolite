@@ -34,6 +34,12 @@ actor JourneyPlanner {
     /// Forgets the timetable, so that the next plan reads the newest.
     func reset() { (table, board) = (nil, nil) }
 
+    /// Scheduled departures of one route. Here because this is where the big timetable is kept once read.
+    func departures(of route: RouteChoice, from stops: [Stop], after now: Date) -> [StopDepartures]? {
+        if table == nil { table = load() }
+        return table?.departures(of: route.route, branch: route.branch, from: stops, after: now)
+    }
+
     /// - Parameter deadline: to arrive by then and leave as late as that allows, but not before `now`.
     func plan(from: TripEnd, to: TripEnd, stops: [Stop], at now: Date, arriveBy deadline: Date? = nil, stepFree: Bool = false, outages: Set<String> = [], live: LiveTimes? = nil) -> Answer {
         if table == nil { table = load() }
