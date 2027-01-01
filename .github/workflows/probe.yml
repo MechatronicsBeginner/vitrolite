@@ -1,0 +1,22 @@
+name: Probe
+on: { push: { branches: [stop-numbers] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'P'
+          import json,urllib.request as u
+          A="https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/package_show?id=merged-gtfs-ttc-routes-and-schedules"
+          r=[x for x in json.load(u.urlopen(A))["result"]["resources"] if x["format"].upper()=="ZIP"]
+          r=max(r,key=lambda x:x.get("last_modified") or x["created"]); print("FILE",r["name"],r.get("last_modified"))
+          open("city.zip","wb").write(u.urlopen(r["url"]).read())
+          P
+          cp Vitrolite/Resources/stops.json before.json
+          python3 Tools/stops.py city.zip && python3 Tools/probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: probe, path: "trips.json\nVitrolite/Resources/stops.json", retention-days: 3 }
