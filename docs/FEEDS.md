@@ -1,0 +1,30 @@
+# Live feeds
+
+Checked 1 January 2027. None need a key. Cloud sessions may block these hosts; the Mac build can reach them.
+
+| What | URL | Notes |
+| --- | --- | --- |
+| Rail arrivals | `ntas.ttc.ca/api/ntas/get-next-train-time/{platform}` | undocumented |
+| Vehicles | `gtfsrt.ttc.ca/vehicles/position?format=binary` | buses and streetcars, no rail |
+| Arrivals | `gtfsrt.ttc.ca/trips/update?format=binary` | over 3 MB as text; always use binary |
+| Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
+| Bikes | `tor.publicbikesystem.net/ube/gbfs/v1/en/station_information` and `/station_status` | JSON |
+| Timetable | `open.toronto.ca/dataset/merged-gtfs-ttc-routes-and-schedules` | about 60 MB zip |
+
+**Rail arrivals** return `[{"line":"1","direction":"1","nextTrains":"4, 8, 12","directionText":"Northbound to Finch","stopCode":"13859"}]`.
+`nextTrains` is text. Platform numbers are in `network.json`, per pattern.
+
+**Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
+number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
+
+**Arrivals**: a trip's first stop often has only a departure. Relationship 1 is skipped, 2 is no data.
+
+**Alerts**: no severity field. Effect 11 is accessibility (elevators and escalators), tied to platform `stop_id`s.
+`active_period` can lie in the future, so filter by time.
+
+**Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
+
+**Files**: `stops.json` rows are `[id, code, name, lat, lon]`. `network.json` patterns are keyed `line:direction` with
+`stops` (platforms), `names` and `t` (minutes from the start).
+
+**GO and UP Express** need a free Metrolinx key: `api.openmetrolinx.com/OpenDataAPI/Help/Registration/en`.

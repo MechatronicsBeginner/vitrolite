@@ -1,0 +1,330 @@
+import MapKit
+import SwiftUI
+
+extension Coordinate {
+    var clLocation: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+}
+
+/// Apple Maps with the transit network on top.
+///
+/// This wraps MKMapView rather than using SwiftUI's Map because there can be over a
+/// thousand moving markers, and MKMapView recycles marker views.
+struct TransitMapView: UIViewRepresentable {
+    let network: TransitNetwork
+    let stops: [Stop]
+    let trains: [Train]
+    let vehicles: [Vehicle]
+    let bikes: [BikeStation]
+    let layers: MapLayers
+    let palette: LinePalette
+    let selection: MapSelection?
+    let following: Train.ID?
+    let trip: Trip?
+    let command: MapCommand
+    let showsLocation: Bool
+    let dark: Bool
+    let onSelect: (MapSelection) -> Void
+    let onPan: () -> Void
+
+    func makeCoordinator() -> MapCoordinator { MapCoordinator(self) }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        let style = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+        style.pointOfInterestFilter = .excludingAll
+        map.preferredConfiguration = style
+        map.isPitchEnabled = false
+        map.isRotateEnabled = false
+        map.showsCompass = false
+        map.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 43.70, longitude: -79.40), latitudinalMeters: 30_000, longitudinalMeters: 30_000)
+        map.delegate = context.coordinator
+        map.register(MKAnnotationView.self, forAnnotationViewWithReuseIdentifier: MapCoordinator.reuse)
+        context.coordinator.attach(map)
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) { context.coordinator.update(to: self) }
+
+    static func dismantleUIView(_ map: MKMapView, coordinator: MapCoordinator) { coordinator.stop() }
+}
+
+/// A marker. `coordinate` is observable by MapKit, so setting it moves the marker.
+final class TransitAnnotation: NSObject, MKAnnotation {
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    let selection: MapSelection
+    var style: MarkerStyle
+    var spoken: String
+    var order: Float
+
+    init(coordinate: CLLocationCoordinate2D, selection: MapSelection, style: MarkerStyle, spoken: String, order: Float) {
+        self.coordinate = coordinate
+        self.selection = selection
+        self.style = style
+        self.spoken = spoken
+        self.order = order
+    }
+}
+
+final class RoutePolyline: MKPolyline {
+    var stroke: UIColor = .gray
+    var width: CGFloat = 1
+    var fade: CGFloat = 1
+}
+
+@MainActor
+final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+    static let reuse = "marker"
+
+    private var content: TransitMapView
+    private weak var map: MKMapView?
+    private var markers: [String: TransitAnnotation] = [:]
+    private var drawnPalette: LinePalette?
+    private var drawnTrip: Trip?
+    private var drawnStreetcars: Bool?
+    private var lastCommand: UUID?
+    private var clock: Task<Void, Never>?
+    private let rank: [String: Int]
+
+    init(_ content: TransitMapView) {
+        self.content = content
+        let network = content.network, ends = Set(network.patterns.map(\.terminus))
+        rank = Dictionary(uniqueKeysWithValues: network.stationNames.map { name in
+            (name, network.lines(at: name).count > 1 ? 2 : ends.contains(name) ? 1 : 0)
+        })
+    }
+
+    func attach(_ map: MKMapView) {
+        self.map = map
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+        pan.delegate = self
+        map.addGestureRecognizer(pan)
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.tick()
+                try? await Task.sleep(for: .milliseconds(UIAccessibility.isReduceMotionEnabled ? 5000 : 200))
+            }
+        }
+    }
+
+    func stop() { clock?.cancel() }
+
+    func update(to content: TransitMapView) {
+        self.content = content
+        guard let map else { return }
+        if map.showsUserLocation != content.showsLocation { map.showsUserLocation = content.showsLocation }
+        drawRoutes()
+        drawMarkers()
+        obeyCommand()
+    }
+
+    /// The first move has to wait until the map has a size.
+    private func obeyCommand() {
+        guard let map, map.bounds.width > 0, content.command.id != lastCommand else { return }
+        lastCommand = content.command.id
+        move(to: content.command.target)
+    }
+
+    // MARK: Moving the camera
+
+    private func move(to target: MapCommand.Target) {
+        guard let map else { return }
+        let animated = map.window != nil
+        switch target {
+        case .network: show(Array(content.network.stations.values), animated)
+        case .downtown: show(["St Clair West", "Dufferin", "Union", "Pape"].compactMap { content.network.stations[$0] }, animated)
+        case .fit(let places): show(places, animated)
+        case .around(let place, let metres):
+            let dLat = metres / 111_195, dLon = dLat / cos(place.lat * .pi / 180)
+            show([Coordinate(lat: place.lat - dLat, lon: place.lon - dLon), Coordinate(lat: place.lat + dLat, lon: place.lon + dLon)], animated)
+        }
+    }
+
+    private func show(_ places: [Coordinate], _ animated: Bool) {
+        guard let map, !places.isEmpty else { return }
+        let rect = places.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1.clLocation), size: MKMapSize(width: 1, height: 1))) }
+        // Leave room for the sheet when something is selected.
+        let covered = content.selection == nil ? 40 : map.bounds.height * 0.4
+        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 70, left: 30, bottom: covered, right: 30), animated: animated)
+    }
+
+    /// Zoom on the familiar 0 to 20 web map scale.
+    private var zoom: Double {
+        guard let map, map.bounds.width > 0, map.region.span.longitudeDelta > 0 else { return 11 }
+        return log2(360 * map.bounds.width / 256 / map.region.span.longitudeDelta)
+    }
+
+    // MARK: Lines
+
+    private func drawRoutes() {
+        guard let map, drawnPalette != content.palette || drawnTrip != content.trip || drawnStreetcars != content.layers.streetcars else { return }
+        drawnPalette = content.palette
+        drawnTrip = content.trip
+        drawnStreetcars = content.layers.streetcars
+        map.removeOverlays(map.overlays)
+        let network = content.network, fade: CGFloat = content.trip == nil ? 1 : 0.25
+
+        func add(_ places: [Coordinate], _ stroke: UIColor, _ width: CGFloat, _ fade: CGFloat) {
+            let points = places.map(\.clLocation)
+            let line = RoutePolyline(coordinates: points, count: points.count)
+            line.stroke = stroke
+            line.width = width
+            line.fade = fade
+            map.addOverlay(line, level: .aboveRoads)
+        }
+        if content.layers.streetcars {
+            for route in network.streetcars { add(route.path, .streetcar, 2, 0.6 * fade) }
+        }
+        for pattern in network.patterns where pattern.id.hasSuffix(":0") {
+            let places = pattern.stations.compactMap { network.stations[$0] }
+            add(places, .trim, 8, fade)
+            add(places, content.palette.fill(pattern.line), 5.5, fade)
+        }
+        for leg in content.trip?.legs ?? [] {
+            let places = leg.stations.compactMap { network.stations[$0] }
+            add(places, .trim, 12, 1)
+            add(places, content.palette.fill(leg.pattern.line), 8, 1)
+        }
+    }
+
+    // MARK: Markers
+
+    private func drawMarkers() {
+        guard let map else { return }
+        let zoom = zoom, layers = content.layers, network = content.network
+        let view = map.visibleMapRect, area = view.insetBy(dx: -view.width * 0.15, dy: -view.height * 0.15)
+        func visible(_ place: Coordinate) -> Bool { area.contains(MKMapPoint(place.clLocation)) }
+        let dark = content.dark
+        var wanted: Set<String> = []
+
+        func put(_ selection: MapSelection, _ place: Coordinate, _ style: MarkerStyle, _ order: Float, _ spoken: String, glide: Bool = false) {
+            let id = selection.id
+            wanted.insert(id)
+            guard let marker = markers[id] else {
+                let marker = TransitAnnotation(coordinate: place.clLocation, selection: selection, style: style, spoken: spoken, order: order)
+                markers[id] = marker
+                map.addAnnotation(marker)
+                return
+            }
+            marker.spoken = spoken
+            if marker.coordinate.latitude != place.lat || marker.coordinate.longitude != place.lon {
+                if glide { UIView.animate(withDuration: 1) { marker.coordinate = place.clLocation } } else { marker.coordinate = place.clLocation }
+            }
+            restyle(marker, style)
+        }
+
+        for (name, place) in network.stations {
+            let rank = rank[name] ?? 0, selected = content.selection == .station(name)
+            let labelled = selected || (rank == 2 && zoom > 10.6) || (rank == 1 && zoom > 11.2) || zoom > 12.9
+            let radius = (zoom > 12 ? 5 : zoom > 10.5 ? 4 : 3) + (rank == 2 ? 2 : 0)
+            put(.station(name), place, .station(radius: radius, label: labelled ? name : nil, selected: selected, dark: dark), selected ? 900 : 400 + Float(rank), name + " station")
+        }
+        if layers.trains {
+            let now = Date()
+            for train in content.trains { if let (place, style) = look(of: train, at: now) { put(train.selection, place, style, 800, "Line \(train.pattern.prefix(1)) train") } }
+        }
+        for vehicle in content.vehicles where (vehicle.isStreetcar ? layers.streetcars : layers.buses && zoom > 11) && visible(vehicle.coordinate) {
+            let style: MarkerStyle = zoom > 13
+                ? .vehicle(route: vehicle.route, streetcar: vehicle.isStreetcar, bearing: vehicle.bearing.map { Int($0 / 10) * 10 })
+                : .vehicleDot(streetcar: vehicle.isStreetcar)
+            put(.vehicle(vehicle.id), vehicle.coordinate, style, vehicle.isStreetcar ? 700 : 600, "\(vehicle.isStreetcar ? "Streetcar" : "Bus") \(vehicle.route)", glide: true)
+        }
+        if zoom > 14.8, layers.streetcars || layers.buses {
+            for stop in content.stops where visible(stop.coordinate) {
+                let selected = content.selection == .stop(stop)
+                put(.stop(stop), stop.coordinate, .stop(selected: selected), selected ? 850 : 300, "Stop, " + stop.name)
+            }
+        }
+        if layers.bikes, zoom > 12.5 {
+            for station in content.bikes where visible(station.coordinate) {
+                put(.bikes(station.id), station.coordinate, zoom > 14 ? .bikes(station.available) : .bikeDot(empty: station.available == 0), 200, "Bike Share, \(station.name), \(station.available) bikes")
+            }
+        }
+        let gone = markers.filter { !wanted.contains($0.key) }
+        map.removeAnnotations(Array(gone.values))
+        for id in gone.keys { markers[id] = nil }
+    }
+
+    private func look(of train: Train, at now: Date) -> (Coordinate, MarkerStyle)? {
+        guard let pattern = content.network.pattern(train.pattern) else { return nil }
+        let position = train.position(at: now)
+        guard position <= pattern.length + 0.5 else { return nil }
+        let place = content.network.place(pattern, at: position)
+        let degrees = (Int((place.heading * 180 / .pi / 5).rounded()) * 5 + 360) % 360
+        return (place.coordinate, .train(line: pattern.line, palette: content.palette, heading: degrees, selected: content.selection == train.selection))
+    }
+
+    private func restyle(_ marker: TransitAnnotation, _ style: MarkerStyle) {
+        guard marker.style != style else { return }
+        marker.style = style
+        if let view = map?.view(for: marker) { dress(view, as: marker) }
+    }
+
+    private func dress(_ view: MKAnnotationView, as marker: TransitAnnotation) {
+        let drawing = MarkerArt.drawing(marker.style)
+        view.image = drawing.image
+        view.centerOffset = drawing.offset
+        view.zPriority = MKAnnotationViewZPriority(rawValue: marker.order)
+        view.displayPriority = .required
+        view.canShowCallout = false
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = marker.spoken
+    }
+
+    /// Moves trains along their lines between updates.
+    private func tick() {
+        guard let map, map.window != nil else { return }
+        obeyCommand()
+        guard content.layers.trains else { return }
+        let now = Date()
+        for train in content.trains {
+            guard let marker = markers[train.selection.id] else { continue }
+            guard let (place, style) = look(of: train, at: now) else {
+                map.removeAnnotation(marker)
+                markers[train.selection.id] = nil
+                continue
+            }
+            marker.coordinate = place.clLocation
+            restyle(marker, style)
+            if train.id == content.following, content.selection == train.selection { map.setCenter(place.clLocation, animated: false) }
+        }
+    }
+
+    // MARK: MapKit callbacks
+
+    func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+        guard let line = overlay as? RoutePolyline else { return MKOverlayRenderer(overlay: overlay) }
+        let renderer = MKPolylineRenderer(polyline: line)
+        renderer.strokeColor = line.stroke
+        renderer.lineWidth = line.width
+        renderer.alpha = line.fade
+        renderer.lineCap = .round
+        renderer.lineJoin = .round
+        return renderer
+    }
+
+    func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+        guard let marker = annotation as? TransitAnnotation else { return nil } // the blue dot
+        let view = mapView.dequeueReusableAnnotationView(withIdentifier: Self.reuse, for: marker)
+        dress(view, as: marker)
+        return view
+    }
+
+    func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) {
+        mapView.deselectAnnotation(annotation, animated: false)
+        if let marker = annotation as? TransitAnnotation { content.onSelect(marker.selection) }
+    }
+
+    func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        if content.following == nil { drawMarkers() }
+    }
+
+    @objc private func panned(_ gesture: UIPanGestureRecognizer) {
+        if gesture.state == .began { content.onPan() }
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
+extension Train {
+    var selection: MapSelection { .train(pattern: pattern, id: id) }
+}

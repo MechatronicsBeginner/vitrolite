@@ -1,0 +1,216 @@
+import XCTest
+@testable import VitroliteCore
+
+final class CoreTests: XCTestCase {
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static func resource(_ name: String) -> Data { try! Data(contentsOf: root.appendingPathComponent("Vitrolite/Resources/\(name)")) }
+    static func fixture(_ name: String) -> Data { try! Data(contentsOf: root.appendingPathComponent("Tests/VitroliteCoreTests/Fixtures/\(name)")) }
+    static let network = try! TransitNetwork(json: resource("network.json"))
+    static let stops = try! Stop.load(json: resource("stops.json"))
+    let now = Date(timeIntervalSince1970: 1_798_784_100)
+    var network: TransitNetwork { Self.network }
+
+    // MARK: Feeds, written by Google's own library
+
+    func testVehicles() throws {
+        let list = try GTFSRealtime.vehicles(Self.fixture("vehicles.pb"))
+        XCTAssertEqual(list.map(\.id), ["3640", "4504"], "the parked streetcar is dropped")
+        let car = list[1]
+        XCTAssertEqual(car.route, "504")
+        XCTAssertTrue(car.isStreetcar)
+        XCTAssertFalse(list[0].isStreetcar)
+        XCTAssertEqual(car.room, "Few seats")
+        XCTAssertEqual(car.coordinate.lat, 43.644344, accuracy: 1e-5)
+        XCTAssertEqual(car.coordinate.lon, -79.40078, accuracy: 1e-5)
+        XCTAssertEqual(car.seen, now.addingTimeInterval(-4))
+    }
+
+    func testArrivals() throws {
+        let stops = try GTFSRealtime.arrivals(Self.fixture("trips.pb"))
+        XCTAssertEqual(stops["11187"]?.map(\.route), ["304", "504"])
+        XCTAssertEqual(stops["11187"]?.map { $0.minutes(from: now) }, [1, 6])
+        XCTAssertNil(stops["x"], "stops without data are dropped")
+    }
+
+    func testAlerts() throws {
+        let list = try GTFSRealtime.alerts(Self.fixture("alerts.pb"), now: now)
+        XCTAssertEqual(list.map(\.title), ["Line 2: slow near Broadview", "Finch: elevator out"])
+        XCTAssertEqual(list.map(\.effect), ["Delays", "Accessibility"])
+        XCTAssertTrue(list[0].affects(.two))
+    }
+
+    func testDamagedFeedThrows() {
+        let whole = Self.fixture("vehicles.pb")
+        for cut in [1, 5, 60, whole.count - 1] { XCTAssertThrowsError(try GTFSRealtime.vehicles(whole.prefix(cut)), "cut at \(cut)") }
+        XCTAssertThrowsError(try GTFSRealtime.vehicles(Data("<html>busy</html>".utf8)))
+    }
+
+    // MARK: Bundled data
+
+    func testNetwork() {
+        XCTAssertEqual(network.patterns.count, 10)
+        XCTAssertEqual(Self.stops.count, 9109)
+        for p in network.patterns {
+            XCTAssertEqual(p.stations.count, p.minutes.count)
+            XCTAssertEqual(p.stations.count, p.platforms.count)
+            XCTAssertTrue(zip(p.minutes, p.minutes.dropFirst()).allSatisfy(<))
+            XCTAssertTrue(p.stations.allSatisfy { network.stations[$0] != nil })
+        }
+        XCTAssertTrue(Place.all.allSatisfy { network.stations[$0.station] != nil })
+        XCTAssertEqual(Set(Place.all.map(\.id)).count, Place.all.count)
+    }
+
+    func testStationSearchKnowsFormerNames() {
+        XCTAssertEqual(network.search("eglinton west"), ["Cedarvale"])
+        XCTAssertEqual(network.search("dundas"), ["Dundas West", "TMU"])
+        XCTAssertEqual(network.search("").count, 109)
+        XCTAssertTrue(TransitNetwork.formerNames.keys.allSatisfy { network.stations[$0] != nil })
+    }
+
+    /// Passing through a station without elevators is fine. Only boarding, leaving and changing trains need one.
+    func testStepFreeTripsMayPassThroughOtherStations() {
+        let planner = TripPlanner(network: network)
+        XCTAssertEqual(planner.trip(from: "Kipling", to: "Kennedy", stepFree: true)?.legs.count, 1)
+        XCTAssertEqual(planner.trip(from: "Queen", to: "Wellesley", stepFree: true)?.legs.count, 1)
+    }
+
+    func testStopSearch() {
+        XCTAssertEqual(Stop.search("15648", in: Self.stops).map(\.id), ["11187"])
+        XCTAssertTrue(Stop.search("king spadina", in: Self.stops).contains { $0.id == "11187" })
+        XCTAssertTrue(Stop.search("  ", in: Self.stops).isEmpty)
+    }
+
+    func testPlaceOnLine() {
+        let p = network.pattern("1:0")!
+        for (i, name) in p.stations.enumerated() {
+            XCTAssertLessThan(network.place(p, at: p.minutes[i]).coordinate.distance(to: network.stations[name]!), 1, name)
+        }
+        XCTAssertLessThan(network.place(p, at: 999).coordinate.distance(to: network.stations[p.terminus]!), 1)
+    }
+
+    // MARK: Trains
+
+    func testParse() {
+        XCTAssertEqual(TrainEstimator.parse("4, 8, 12"), [4, 8, 12])
+        XCTAssertEqual(TrainEstimator.parse("Due, 5"), [0, 5])
+        XCTAssertEqual(TrainEstimator.parse(""), [])
+        XCTAssertEqual(TrainEstimator.parse("nan, -3, 1e99, x"), [])
+    }
+
+    /// Hides trains at known positions behind whole-minute predictions, then checks they are found.
+    func testTrainsAreRecovered() {
+        for (id, headway) in [("1:0", 2.5), ("1:1", 4), ("2:0", 4.5), ("4:0", 5.5), ("5:1", 6), ("6:0", 8)] {
+            let p = network.pattern(id)!, asked = TrainEstimator.sample(count: p.stations.count)
+            var tracker = TrainTracker(), errors: [Double] = [], missed = 0, doubled = 0
+            for step in 0...80 {
+                let minute = Double(step) / 2, clock = now.addingTimeInterval(minute * 60)
+                let all: [Double] = (-40..<40).map { (n: Int) -> Double in minute - Double(n) * headway + 0.37 }
+                let real: [Double] = all.filter { $0 > -15 && $0 <= p.length }
+                let readings = asked.map { (i: Int) -> (index: Int, next: [Int]) in
+                    let ahead: [Double] = real.map { p.minutes[i] - $0 }.filter { $0 >= 0 }.sorted()
+                    return (index: i, next: ahead.prefix(3).map { Int($0) })
+                }
+                tracker.update(pattern: p, measured: TrainEstimator.locate(minutes: p.minutes, readings: readings), now: clock)
+                guard minute >= 5 else { continue }
+                let inside = 1..<(p.length - 1), found = tracker.trains.map(\.position)
+                for r in real where inside.contains(r) {
+                    let miss = found.map { abs($0 - r) }.min() ?? 99
+                    if miss < 2 { errors.append(miss) } else { missed += 1 }
+                }
+                let owners: [Double] = found.filter { inside.contains($0) }.map { (f: Double) -> Double in real.min { abs($0 - f) < abs($1 - f) }! }
+                doubled += owners.count - Set(owners).count
+            }
+            let mean = errors.reduce(0, +) / Double(errors.count)
+            print("  \(id) every \(headway) min: mean error \((mean * 60).rounded()) s, worst \((errors.max()! * 60).rounded()) s, missed \(missed), doubled \(doubled) of \(errors.count)")
+            XCTAssertLessThan(mean, 0.25, id)
+            XCTAssertEqual(missed, 0, id)
+            XCTAssertEqual(doubled, 0, id)
+        }
+    }
+
+    func testMarkersGlide() {
+        let p = network.pattern("2:0")!
+        var tracker = TrainTracker()
+        tracker.update(pattern: p, measured: [10], now: now)
+        let later = now.addingTimeInterval(30), before = tracker.trains[0].position(at: later)
+        tracker.update(pattern: p, measured: [11.5], now: later)
+        XCTAssertEqual(tracker.trains.count, 1)
+        XCTAssertEqual(tracker.trains[0].id, 1, "same train, same identity")
+        XCTAssertEqual(tracker.trains[0].position(at: later), before, accuracy: 1e-9, "no jump at the moment of update")
+    }
+
+    // MARK: Trips
+
+    func testEveryPairHasATrip() {
+        let planner = TripPlanner(network: network), names = network.stationNames
+        for a in names { for b in names where a != b {
+            guard let trip = planner.trip(from: a, to: b) else { return XCTFail("\(a) to \(b)") }
+            guard trip.legs.first?.from == a, trip.legs.last?.to == b, trip.legs.allSatisfy({ $0.stops > 0 }),
+                  zip(trip.legs, trip.legs.dropFirst()).allSatisfy({ $0.to == $1.from && $0.pattern.line != $1.pattern.line })
+            else { return XCTFail("broken trip \(a) to \(b)") }
+        } }
+    }
+
+    func testKnownTrip() {
+        let trip = TripPlanner(network: network).trip(from: "Union", to: "Aga Khan Park & Museum")!
+        XCTAssertEqual(trip.legs.map(\.pattern.line), [.one, .five])
+        XCTAssertEqual(trip.legs.map(\.stops), [11, 6])
+        XCTAssertEqual(trip.legs[0].to, "Eglinton")
+    }
+
+    func testStepFreeTripsAvoidUnconfirmedStations() {
+        let planner = TripPlanner(network: network)
+        XCTAssertNil(planner.trip(from: "King", to: "Union", stepFree: true))
+        XCTAssertNil(planner.trip(from: "Union", to: "Old Mill", stepFree: true))
+        XCTAssertNotNil(planner.trip(from: "Kipling", to: "Dupont", stepFree: true))
+    }
+
+    func testLiveWaitsAreUsed() {
+        let planner = TripPlanner(network: network)
+        let trip = planner.trip(from: "Union", to: "Queen", firstWait: ["1:1": 9, "1:0": 1])!
+        XCTAssertEqual(trip.legs[0].wait, 9)
+        XCTAssertNil(planner.trip(from: "Union", to: "Queen", firstWait: [:]), "no trains, no trip")
+    }
+
+    // MARK: Client, with a pretend TTC
+
+    private actor Log { var urls: [String] = []; func add(_ u: URL) { urls.append(u.absoluteString) }; var count: Int { urls.count } }
+
+    func testClient() async throws {
+        let log = Log(), network = network, now = now
+        let pb = ["vehicles/position": Self.fixture("vehicles.pb"), "trips/update": Self.fixture("trips.pb"), "alerts/all": Self.fixture("alerts.pb")]
+        let client = TransitClient(network: network) { url in
+            await log.add(url)
+            if url.host == "ntas.ttc.ca" {
+                let line = network.patterns.first { $0.platforms.contains(url.lastPathComponent) }!.line.rawValue
+                return Data(#"[{"line":"\#(line)","direction":"1","nextTrains":"2, 7, 12","stopCode":"1"}]"#.utf8)
+            }
+            if url.path.hasSuffix("station_information") { return Data(#"{"data":{"stations":[{"station_id":"7000","name":"Fort York","lat":43.6,"lon":-79.4,"capacity":47}]}}"#.utf8) }
+            if url.path.hasSuffix("station_status") { return Data(#"{"data":{"stations":[{"station_id":"7000","num_bikes_available":12,"num_bikes_disabled":2,"num_bikes_available_types":{"mechanical":10,"ebike":2},"num_docks_available":33,"is_installed":1,"is_renting":1,"is_returning":1}]}}"#.utf8) }
+            return pb[String(url.path.dropFirst())]!
+        }
+        let union = await client.departures(at: "Union")
+        XCTAssertEqual(union, ["1:0": [2, 7, 12], "1:1": [2, 7, 12]])
+        _ = await client.departures(at: "Union")
+        let asked = await log.count
+        XCTAssertEqual(asked, 2, "answers are remembered")
+        let positions = try await client.trainPositions()
+        XCTAssertEqual(positions.count, 10)
+        let board = await client.board(network.pattern("4:0")!)
+        XCTAssertEqual(board, [[2, 7, 12], [2, 7, 12], [2, 7, 12], [2, 7, 12], nil])
+        let bikes = try await client.bikes()
+        XCTAssertEqual(bikes.map { [$0.bikes, $0.ebikes, $0.docks] }, [[10, 2, 33]])
+        let vehicles = try await client.vehicles(now: now)
+        XCTAssertEqual(vehicles.count, 2)
+        let stop = Self.stops.first { $0.id == "11187" }!
+        let arrivals = try await client.arrivals(at: stop, now: now)
+        XCTAssertEqual(arrivals.count, 2)
+    }
+
+    func testDeadFeedIsReportedNotHidden() async {
+        let client = TransitClient(network: network) { _ in throw URLError(.notConnectedToInternet) }
+        do { _ = try await client.trainPositions(); XCTFail("should throw") } catch { XCTAssertTrue(error is TransitError) }
+        let union = await client.departures(at: "Union")
+        XCTAssertEqual(union, ["1:0": nil, "1:1": nil])
+    }
+}

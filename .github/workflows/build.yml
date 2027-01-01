@@ -1,0 +1,62 @@
+# Every push: engine tests on Linux, which is cheap.
+# Mac build: only for commits with [build] in the message, or from the Actions tab.
+# Add [shots] to photograph every tab in the simulator with live TTC data.
+name: Build
+on:
+  push: { paths-ignore: ["**.md"] }
+  workflow_dispatch:
+    inputs:
+      shots: { description: "Take simulator screenshots", type: boolean, default: false }
+permissions: { contents: write }
+concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+  iphone:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone
+        run: |
+          xcodebuild -version
+          xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
+      - name: Package
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vitrolite.app Payload/
+          test -f Payload/Vitrolite.app/network.json && test -f Payload/Vitrolite.app/stops.json
+          zip -qry Vitrolite.ipa Payload && ls -lh Vitrolite.ipa
+      - name: Photograph every tab
+        if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
+        continue-on-error: true
+        run: |
+          APP=io.github.mechatronicsbeginner.vitrolite
+          xcodebuild build -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO > sim.log 2>&1
+          PHONE=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
+          xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
+          mkdir -p screens
+          for tab in map arrivals plan explore saved; do
+            xcrun simctl terminate "$PHONE" $APP || true
+            xcrun simctl launch "$PHONE" $APP -tab "$tab"
+            sleep 15
+            xcrun simctl io "$PHONE" screenshot "screens/$tab.png"
+            sips -Z 1100 "screens/$tab.png" > /dev/null
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Vitrolite, path: "Vitrolite.ipa\nscreens\n*.log", if-no-files-found: ignore, retention-days: 7 }
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "build-${{ github.run_number }}" Vitrolite.ipa --title "Vitrolite build ${{ github.run_number }}" --notes "Install with Sideloadly. See README."

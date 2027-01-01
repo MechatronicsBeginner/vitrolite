@@ -1,0 +1,60 @@
+import SwiftUI
+
+@main
+struct VitroliteApp: App {
+    var body: some Scene {
+        WindowGroup { LaunchView().tint(.streetcar) }
+    }
+}
+
+/// Reads the bundled station and stop data, then hands over to the app.
+struct LaunchView: View {
+    @State private var model: AppModel?
+    @State private var failure: String?
+
+    var body: some View {
+        if let model {
+            RootView().environment(model)
+        } else {
+            ZStack {
+                Color.streetcar.ignoresSafeArea()
+                if let failure {
+                    Text("Vitrolite could not start. \(failure)").foregroundStyle(.white).padding()
+                }
+            }
+            .task {
+                do { model = try await AppModel.load() } catch { failure = error.localizedDescription }
+            }
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            MapScreen()
+                .tabItem { Label("Map", systemImage: "map") }
+                .tag(AppTab.map)
+            NavigationStack { ArrivalsScreen() }
+                .tabItem { Label("Arrivals", systemImage: "clock") }
+                .tag(AppTab.arrivals)
+            NavigationStack { PlanScreen() }
+                .tabItem { Label("Plan", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                .tag(AppTab.plan)
+            NavigationStack { ExploreScreen() }
+                .tabItem { Label("Explore", systemImage: "mappin.and.ellipse") }
+                .tag(AppTab.explore)
+            NavigationStack { SavedScreen() }
+                .tabItem { Label("Saved", systemImage: "star") }
+                .tag(AppTab.saved)
+        }
+        // Live feeds run only while the app is on screen.
+        .task(id: scenePhase) {
+            if scenePhase == .active { await model.runFeeds() }
+        }
+    }
+}
