@@ -69,6 +69,8 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - In the widget's settings types, one property per line: Apple's intents tool fails on `let a: A, b: B`, and only on a Mac.
 - The widget cannot see the app's saved settings or files. That would take an App Group, which is one more thing to register.
+- On a simulator's Home Screen the widget stays grey unless the app is signed: build with `CODE_SIGN_IDENTITY=-`, not
+  `CODE_SIGNING_ALLOWED=NO`. Unsigned, iOS cannot hand the widget its settings. `-widgets YES` works either way.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.
