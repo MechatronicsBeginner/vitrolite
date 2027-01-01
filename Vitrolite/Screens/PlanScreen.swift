@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct PlanScreen: View {
-    private struct Request: Hashable { let from: String, to: String, stepFree: Bool, attempt: Int }
+    private struct Request: Hashable { let from: String, to: String, stepFree: Bool, outages: Set<String>, attempt: Int }
     private struct Option: Identifiable { let id: Int, label: String, trip: Trip }
     private enum End: String, Identifiable { case from, to; var id: String { rawValue } }
 
     @Environment(AppModel.self) private var model
     @State private var options: [Option] = []
     @State private var message: String?
+    @State private var avoided: [ServiceAlert] = []
     @State private var leaving = Date()
     @State private var attempt = 0
     @State private var picking: End?
@@ -25,14 +26,28 @@ struct PlanScreen: View {
                 Text("Subway and LRT only. Buses and streetcars are on the map, but not in trip plans yet.")
             }
             if let message { Section { Text(message) } }
+            if model.stepFreeOnly, let problem = model.elevatorProblem {
+                Section { Label(problem, systemImage: "exclamationmark.triangle") }
+            }
+            if !avoided.isEmpty {
+                Section("Stations Avoided") { ForEach(avoided) { AlertCard(alert: $0) } }
+            }
             ForEach(options) { option in card(option) }
+            let unplaced = model.stepFreeOnly ? model.network.unplacedElevatorOutages(in: model.alerts) : []
+            if !unplaced.isEmpty {
+                Section { ForEach(unplaced) { AlertCard(alert: $0) } } header: { Text("Other Elevator Alerts") } footer: {
+                    Text("These could not be matched to a station, so trips here do not account for them.")
+                }
+            }
         }
         .navigationTitle("Plan a Trip")
         .refreshable { attempt += 1 }
         .sheet(item: $picking) { end in
             StationPicker(title: end == .from ? "From" : "To", station: end == .from ? $model.origin : $model.destination)
         }
-        .task(id: Request(from: model.origin, to: model.destination, stepFree: model.stepFreeOnly, attempt: attempt)) { await plan() }
+        // A new outage changes the request, so an open step-free plan is worked out again.
+        .task(id: Request(from: model.origin, to: model.destination, stepFree: model.stepFreeOnly,
+                          outages: model.stepFreeOnly ? Set(model.elevatorOutages.keys) : [], attempt: attempt)) { await plan() }
     }
 
     private func stationRow(_ label: String, _ station: String, _ action: @escaping () -> Void) -> some View {
@@ -97,6 +112,7 @@ struct PlanScreen: View {
     private func plan() async {
         let from = model.origin, to = model.destination, stepFree = model.stepFreeOnly
         options = []
+        avoided = []
         message = nil
         guard from != to else { message = "Pick two different stations."; return }
         if stepFree {
@@ -107,7 +123,9 @@ struct PlanScreen: View {
             }
         }
         message = "Checking the next trains at \(from)."
-        let answers = await model.client.departures(at: from)
+        async let departures = model.client.departures(at: from)
+        if stepFree { await model.refreshAlerts() }
+        let answers = await departures
         guard !Task.isCancelled else { return }
         var waits: [String: Double]?, averaged: Set<String> = []
         if answers.values.contains(where: { $0 != nil }) {
@@ -118,8 +136,13 @@ struct PlanScreen: View {
             }
         }
         leaving = Date()
-        options = model.planner.options(from: from, to: to, stepFree: stepFree, firstWait: waits).enumerated().map { Option(id: $0.offset, label: $0.element.label, trip: $0.element.trip) }
-        message = options.isEmpty ? "No trip was found between these stations right now." : waits == nil ? "Live times are not answering, so the first wait is an average." : nil
+        let outages = stepFree ? model.elevatorOutages : [:]
+        let found = stepFree ? model.planner.stepFreeOptions(from: from, to: to, outages: Set(outages.keys), firstWait: waits)
+            : (options: model.planner.options(from: from, to: to, stepFree: false, firstWait: waits), avoided: [])
+        options = found.options.enumerated().map { Option(id: $0.offset, label: $0.element.label, trip: $0.element.trip) }
+        for alert in found.avoided.flatMap({ outages[$0] ?? [] }) where !avoided.contains(alert) { avoided.append(alert) }
+        message = options.isEmpty && !avoided.isEmpty ? "No step-free trip right now. The TTC reports an elevator problem at \(found.avoided.formatted()). Choose a station nearby, or turn the option off."
+            : options.isEmpty ? "No trip was found between these stations right now." : waits == nil ? "Live times are not answering, so the first wait is an average." : nil
         if message == nil, options.contains(where: { averaged.contains($0.trip.legs[0].pattern.id) }) {
             message = "Live times are missing for part of this station, so some first waits are an average."
         }

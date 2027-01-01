@@ -25,11 +25,13 @@ struct TripPlanner: Sendable {
     private struct Node: Hashable { let pattern: Int, stop: Int }
 
     /// - Parameters:
+    ///   - avoiding: stations where you may not board, leave or change. Riding through is fine.
     ///   - penalty: extra minutes charged per transfer. A large value finds the fewest transfers.
     ///   - firstWait: live minutes to the next train, by pattern ID. Without it, half the usual gap is used.
-    func trip(from origin: String, to goal: String, stepFree: Bool = false, penalty: Double = 1, firstWait: [String: Double]? = nil) -> Trip? {
+    func trip(from origin: String, to goal: String, stepFree: Bool = false, avoiding: Set<String> = [], penalty: Double = 1, firstWait: [String: Double]? = nil) -> Trip? {
         guard origin != goal else { return nil }
-        if stepFree, network.stepFree(origin) != .yes || network.stepFree(goal) != .yes { return nil }
+        func usable(_ station: String) -> Bool { !avoiding.contains(station) && (!stepFree || network.stepFree(station) == .yes) }
+        guard usable(origin), usable(goal) else { return nil }
         let patterns = network.patterns
         var cost: [Node: Double] = [:], previous: [Node: Node] = [:], open: Set<Node> = []
 
@@ -52,7 +54,7 @@ struct TripPlanner: Sendable {
             if node.stop + 1 < pattern.stations.count {
                 reach(Node(pattern: node.pattern, stop: node.stop + 1), so + pattern.minutes[node.stop + 1] - pattern.minutes[node.stop], from: node)
             }
-            guard previous[node] != nil, !stepFree || network.stepFree(station) == .yes else { continue }
+            guard previous[node] != nil, usable(station) else { continue }
             for (k, other) in patterns.enumerated() where other.line != pattern.line {
                 guard let stop = other.boardingIndex(station) else { continue }
                 reach(Node(pattern: k, stop: stop), so + network.transferWalk(at: station) + other.line.headway / 2 + penalty, from: node)
@@ -90,9 +92,9 @@ struct TripPlanner: Sendable {
     }
 
     /// The fastest trip, plus one with fewer transfers when that is a different trip.
-    func options(from origin: String, to goal: String, stepFree: Bool, firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
-        guard let fast = trip(from: origin, to: goal, stepFree: stepFree, firstWait: firstWait) else { return [] }
-        let simple = trip(from: origin, to: goal, stepFree: stepFree, penalty: 60, firstWait: firstWait) ?? fast
+    func options(from origin: String, to goal: String, stepFree: Bool, avoiding: Set<String> = [], firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
+        guard let fast = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, firstWait: firstWait) else { return [] }
+        let simple = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, penalty: 60, firstWait: firstWait) ?? fast
         return simple == fast ? [("Fastest, Fewest Transfers", fast)] : [("Fastest", fast), ("Fewest Transfers", simple)]
     }
 }

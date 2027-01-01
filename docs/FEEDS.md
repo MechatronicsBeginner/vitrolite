@@ -41,6 +41,8 @@ number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 
 
 **Alerts**: no severity field. Effect 11 is accessibility (elevators and escalators), tied to platform `stop_id`s.
 `active_period` can lie in the future, so filter by time.
+Titles look like `Dupont: Escalator 2S1E out of service from Line 1 Finch via Union platform to concourse…`: the station comes
+first, and later names are directions. Trust the name over the `stop_id`s: Museum's alerts also list Aga Khan Park & Museum.
 
 **Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
 

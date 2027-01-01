@@ -6,7 +6,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | --- | --- | --- | --- |
 | 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
 | 2 | Check the estimator against reality | M | |
-| 3 | Live elevator outages | S | |
+| 3 | Live elevator outages | S | built; no elevator was out on 1 January 2027, so a real outage has not been seen on screen |
 | 4 | Home Screen widget | M | |
 | 5 | Ride-along with "get off next stop" | M | |
 | 6 | Timetable data pipeline | M | |
@@ -39,6 +39,11 @@ The alerts feed already carries them; the planner ignores them.
 - Platform IDs in effect-11 alerts matched to stations. Escalator-only alerts do not block step-free trips.
 - Shown on the station page. Step-free trips avoid affected boarding, leaving and transfer stations, and say why.
 - If the alerts feed is down, step-free results say outages could not be checked.
+
+1 January 2027: the station named at the start of the alert wins over its platform IDs, because the TTC tags Museum's
+alerts with Aga Khan Park & Museum's platforms too. An outage rules out the whole station, even where a second elevator
+may still work, since the alerts do not say which trips each elevator serves.
+Left: compare the wording of a real elevator alert. That day's 18 accessibility alerts were all about escalators.
 
 ## 4. Home Screen widget
 - Small, medium and Lock Screen sizes, fetching the TTC itself through `Core`.

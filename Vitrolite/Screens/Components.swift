@@ -236,7 +236,7 @@ struct AlertCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Label(alert.effect, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
+            Label(alert.heading, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.bold)).foregroundStyle(Color.accentColor)
             Text(alert.title).font(.subheadline)
         }
