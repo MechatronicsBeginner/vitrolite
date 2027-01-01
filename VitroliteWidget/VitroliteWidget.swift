@@ -34,7 +34,9 @@ struct PlaceEntity: AppEntity {
     static var defaultQuery = PlaceQuery()
     static let usual = BoardChoice(station: "Union")
 
-    let choice: BoardChoice, network: TransitNetwork
+    // One per line: Apple's intents tool stops at "let a: A, b: B".
+    let choice: BoardChoice
+    let network: TransitNetwork
     var id: String { choice.id }
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(title: "\(choice.station)", subtitle: "\(choice.detail(in: network))")
