@@ -11,7 +11,9 @@ enum Clock {
     static func short(_ date: Date) -> String {
         var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()
         style.timeZone = toronto.timeZone
-        return date.formatted(style)
+        // Without AM or PM, Apple writes "08:42" even where the full time is "8:42 AM".
+        let short = date.formatted(style)
+        return short.hasPrefix("0") && !text(date).hasPrefix("0") ? String(short.dropFirst()) : short
     }
     /// Such as "February 13, 2027".
     static func day(_ date: Date) -> String {

@@ -55,7 +55,7 @@ struct StationBoard: Hashable, Sendable {
         let scheduled: Bool
     }
     enum Note: Hashable, Sendable {
-        /// `gaps`: from the TTC's backup feed, which leaves trains out. `mixed`: some lines are scheduled.
+        /// `gaps`: from the TTC's backup feed, which leaves trains out. `mixed`: some of the times are scheduled.
         case live(gaps: Bool, mixed: Bool)
         case scheduled, closed, noAnswer
         /// Everything known has passed.
@@ -118,7 +118,7 @@ struct StationBoard: Hashable, Sendable {
                 return Row(id: p.id, line: p.line, terminus: p.terminus, times: times.map { Array($0.filter { $0 > date }.prefix(3)) }, scheduled: !isLive)
             }
             let liveRows = rows.filter { !$0.scheduled }
-            let note: Note = if !liveRows.isEmpty { .live(gaps: onBackup, mixed: liveRows.count < rows.count) }
+            let note: Note = if !liveRows.isEmpty { .live(gaps: onBackup, mixed: rows.contains { $0.scheduled && $0.times?.isEmpty == false }) }
                 else if rows.allSatisfy({ $0.times?.isEmpty ?? true }) { liveUntil.isEmpty && date == now ? .noAnswer : .expired }
                 else if let opening = state.opening, date < opening { .closed }
                 else { .scheduled }
@@ -171,7 +171,7 @@ struct BoardLoader: Sendable {
     }
 
     /// The timetable inside the widget runs out, so it fetches newer ones as the app does.
-    private func timetable() async -> Timetable? {
+    func timetable() async -> Timetable? {
         let now = Date(), saved = UserDefaults.standard, good = "widgetTimetableChecked", tried = "widgetTimetableTried"
         let current = timetables.load(bundled: bundled, now: now)
         guard TimetableStore.isDue(lastGood: saved.object(forKey: good) as? Date, lastTry: saved.object(forKey: tried) as? Date, now: now) else { return current }

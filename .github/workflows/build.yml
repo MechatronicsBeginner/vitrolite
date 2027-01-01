@@ -20,6 +20,15 @@ jobs:
           xcrun simctl spawn "$PHONE" log show --last 15m --info --debug --style compact --predicate 'process CONTAINS "VitroliteWidget" OR (process == "chronod" AND eventMessage CONTAINS[c] "vitrolite") OR (eventMessage CONTAINS "vitrolite.widget")' > /tmp/home/system.log || true
           cp ~/Library/Logs/DiagnosticReports/*itrolite* /tmp/home/ || true
           for f in /tmp/home/*.png; do sips -Z 1100 "$f" > /dev/null; done
+      - if: always()
+        run: | # readable from api.github.com, whichever storage host the files land on
+          cd /tmp/home; ls > names.txt
+          note() { python3 -c "import sys;print('::notice title='+sys.argv[1]+'::'+sys.stdin.read()[:3800].replace('%','%25').replace('\n','%0A'))" "$1"; }
+          ls -la | note files
+          for f in 6-home 12-changed 13-tapped; do grep -iE "line [0-9]|updated|scheduled|vitrolite" $f.txt | sed 's/^ *//' | cut -c1-400 | head -12 | note $f; done
+          grep -iE "error|fail|crash|exit|denied|timeout|timed out|jetsam|budget" system.log | grep -i vitrolite | cut -c1-420 | head -14 | note errors
+          grep "VitroliteWidget" system.log | grep -v "chronod" | cut -c1-260 | tail -14 | note widget
+          grep -iE "error:|failed|passed" test.log | head -10 | note test
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "home-${{ strategy.job-index }}", path: /tmp/home, retention-days: 7 }

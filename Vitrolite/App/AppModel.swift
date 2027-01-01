@@ -136,6 +136,10 @@ final class AppModel {
         palette = Store.load("palette") ?? .standard
         // "-station Union" opens with that station's sheet up, also for screenshots.
         if let name = UserDefaults.standard.string(forKey: "station"), network.stations[name] != nil { selection = .station(name) }
+        // "-around Union -metres 700" opens the map that close to a station, to photograph the vehicle pictures.
+        if let place = UserDefaults.standard.string(forKey: "around").flatMap({ network.stations[$0] }) {
+            command = MapCommand(target: .around(place, metres: max(100, UserDefaults.standard.double(forKey: "metres"))))
+        }
         // "-night YES" opens with the night buses, for screenshots too.
         if UserDefaults.standard.bool(forKey: "night") { selection = .nightBuses }
     }
