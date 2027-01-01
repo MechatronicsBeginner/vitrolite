@@ -27,6 +27,7 @@
 | Core/TransitClient.swift (317) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
+| Core/RideAlong.swift (349) | a trip under way: stage, following the vehicle, reminders, and what the Lock Screen shows |
 | Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/refresh.py |
@@ -38,6 +39,7 @@
 | Core/StationBoard.swift (183) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
+| App/RideCompanion.swift (149) | the ride-along's polling, notifications and Live Activity |
 | App/AppModel.swift (476) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
@@ -48,8 +50,10 @@
 | Screens/*Screen.swift | one file per tab |
 | Widget/BoardView.swift (208) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
 | VitroliteWidget/VitroliteWidget.swift (121) | the widget extension: settings, timeline, sizes |
+| Widget/RideView.swift, VitroliteWidget/RideLiveActivity.swift | the ride-along on the Lock Screen and in the Dynamic Island |
 | Tests/…/CoreTests.swift (364) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
+| Tests/…/RideReplay.swift | scores ride-along reminders against a recording; run it after any change to how trains are followed |
 | Tests/…/TripSearchTests.swift | the search against brute force; after changing it, run the 500 trips named there |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
@@ -62,6 +66,8 @@
 - `Core` imports only Foundation, so it runs on Linux and inside a widget. Logic goes there, with a test.
 - Views get state from `@Environment(AppModel.self)`. Network calls go through `TransitClient`, never from a view.
 - Train position is minutes of running time from the start of the line, not distance.
+- The TTC's rail countdowns list trains that never come, and run slow while trains are held. Do not tell trains apart by their place in the list.
+  A countdown jumping up from 0 is the reliable sign: a train left.
 - A nil platform reading means "no answer"; an empty one means "no trains". Keep them different on screen.
 - Plain words on screen, no jargon. Line numbers always shown, because colour must not carry meaning alone.
 - Using a new Apple API? Add its signature to Tools/AppleStubs, from Apple's documentation, not from memory.

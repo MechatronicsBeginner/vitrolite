@@ -60,6 +60,8 @@ final class AppModel {
     let planner: TripPlanner
     let journeys: JourneyPlanner
     let lineAlerts = LineAlerts.shared
+    /// The trip being made now, if any.
+    let companion = RideCompanion()
 
     // Live data
     private(set) var trackers: [String: TrainTracker] = [:]
@@ -86,6 +88,8 @@ final class AppModel {
     var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
     var following: Train.ID?
     var shownTrip: Journey?
+    /// The ride-along screen, in the Plan tab.
+    var showsRide = false
     private(set) var command = MapCommand(target: .downtown)
     private(set) var location: Coordinate?
     private(set) var locationProblem: String?
@@ -170,6 +174,9 @@ final class AppModel {
             self?.selection = nil
             self?.tab = .saved
         }
+        lineAlerts.onOpenRide = { [weak self] in self?.openRide() }
+        // Someone who opens the app in the middle of a trip wants that trip.
+        if companion.ride != nil { (tab, showsRide) = (.plan, true) }
     }
 
     static func load() async throws -> AppModel {
@@ -193,8 +200,9 @@ final class AppModel {
         async let trains: Void = every(seconds: 20) { await self.loadTrains() }
         async let vehicles: Void = every(seconds: 15) { await self.loadVehicles() }
         async let others: Void = every(seconds: 60) { await self.loadAlerts(); await self.loadBikes() }
+        async let ride: Void = every(seconds: 20) { await self.companion.check(with: self.client) }
         async let timetable: Void = every(seconds: 600) { await self.updateTimetable() }
-        _ = await (trains, vehicles, others, timetable)
+        _ = await (trains, vehicles, others, ride, timetable)
     }
 
     private func every(seconds: Double, _ work: @MainActor @Sendable () async -> Void) async {
@@ -394,6 +402,23 @@ final class AppModel {
         if let to { destination = to }
         selection = nil
         tab = .plan
+    }
+
+    func startRide(_ trip: Journey) {
+        companion.start(trip)
+        openRide()
+    }
+
+    func openRide() {
+        guard companion.ride != nil else { return }
+        selection = nil
+        tab = .plan
+        showsRide = true
+    }
+
+    func endRide() {
+        showsRide = false
+        companion.end()
     }
 
     func toggle(place: TripEnd) {

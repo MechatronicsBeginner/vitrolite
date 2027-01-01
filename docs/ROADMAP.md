@@ -8,7 +8,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 2 | Check the estimator against reality | M | recorder and replay built; first rush-hour recording due 4 January 2027 |
 | 3 | Live elevator outages | S | checked in the simulator against a real outage |
 | 4 | Home Screen widget | M | built; refresh timing and the Lock Screen need a phone |
-| 5 | Ride-along with "get off next stop" | M | |
+| 5 | Ride-along with "get off next stop" | M | built; reminders with the phone locked need a real ride, and a weekday recording is due 4 January 2027 |
 | 6 | Timetable data pipeline | M | built and updates itself, buses and streetcars included; load time on a phone waits for TestFlight |
 | 7 | Bus and streetcar trip planning | L | built; speed on a phone and walking times need a real trip, and live first rides need a day with a timetable, from 3 January 2027 |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
@@ -88,6 +88,15 @@ say which way a train goes. Each widget has its own station or single direction,
 - Start from a planned trip: current step, next stop, stops left.
 - Local notification one stop before changing or leaving, and a Live Activity. No push server.
 - Uses train predictions, not GPS, since most of Line 1 and 2 is underground. Says so when it loses the train.
+- "Tell Me When to Get Off" is under each planned trip that leaves within the hour. The reminder comes one stop before, and at least 2 minutes.
+- iOS gives a closed app no time to look at the TTC, so with the phone locked the reminder uses the last times the app had. The screen says so.
+- Scored on the recording of 1 January 2027 (a holiday, 108 rides of 4 and 8 stops, truth from the same TTC system). Typical reminder 2 minutes
+  before the stop. Too late for 5% with the app open, and for 2 to 9% with the phone locked. Most of those start at the end of a line.
+  Repeat on a weekday: `REPLAY_LOG=trains.jsonl swift test --filter testReplayRides`.
+- If that is too weak in use: a push server, or `BGContinuedProcessingTask` (iOS 26), which iOS may stop at any time.
+- Left for a real phone: the permission question, a reminder with the phone locked, the Lock Screen changing by itself when the train leaves,
+  and whether Focus modes silence it. Getting through a Focus needs Apple's Time Sensitive capability on the App ID.
+- iOS removes the Live Activity when the app is next opened after the trip, or after some hours.
 
 ## 6. Timetable data pipeline
 Everything about scheduled buses and streetcars depends on this.

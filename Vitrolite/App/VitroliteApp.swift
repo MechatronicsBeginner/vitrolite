@@ -6,6 +6,7 @@ struct VitroliteApp: App {
     init() {
         LineAlerts.shared.start()
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "tryRide") { Task { await RideCompanion.tryOut() } }
         if UserDefaults.standard.bool(forKey: "tryAlerts") { Task { await LineAlerts.shared.tryOut() } }
         #endif
     }
@@ -25,7 +26,7 @@ struct LaunchView: View {
 
     var body: some View {
         ZStack { content }
-            .onOpenURL { tapped = BoardChoice.station(in: $0); showTapped() }
+            .onOpenURL { if $0 == RideAttributes.link { model?.openRide() }; tapped = BoardChoice.station(in: $0); showTapped() }
     }
 
     private func showTapped() {
@@ -85,6 +86,9 @@ struct RootView: View {
             // Free while the app is on screen: iOS only counts the refreshes a widget asks for by itself.
             if scenePhase == .active { WidgetCenter.shared.reloadAllTimelines(); await model.runFeeds() }
         }
-        .onChange(of: scenePhase) { if scenePhase == .background { model.lineAlerts.schedule() } }
+        .onChange(of: scenePhase) {
+            if scenePhase != .active { model.companion.leaveNewest() }
+            if scenePhase == .background { model.lineAlerts.schedule() }
+        }
     }
 }

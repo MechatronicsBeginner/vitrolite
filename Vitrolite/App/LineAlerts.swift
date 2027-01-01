@@ -25,6 +25,8 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
     private(set) var refused = false
 
     @ObservationIgnored var onOpen: () -> Void = {}
+    /// After a tap on "get off" from a ride-along.
+    @ObservationIgnored var onOpenRide: () -> Void = {}
     @ObservationIgnored private var network: TransitNetwork?
 
     private override init() {
@@ -38,7 +40,9 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
     func start() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [], intentIdentifiers: [],
+        center.setNotificationCategories([UNNotificationCategory(identifier: RideCompanion.category, actions: [], intentIdentifiers: [],
+                                                                 hiddenPreviewsBodyPlaceholder: "Get off soon", options: []),
+                                          UNNotificationCategory(identifier: Self.category, actions: [], intentIdentifiers: [],
                                                                  hiddenPreviewsBodyPlaceholder: "Service alert", options: [])])
     }
 
@@ -132,17 +136,20 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
+        let isRide = response.notification.request.content.categoryIdentifier == RideCompanion.category
         Task { @MainActor in
+            // An app that is only now starting opens a trip under way by itself.
+            if isRide { LineAlerts.shared.onOpenRide(); return }
             Store.save(AppTab.saved, "lastTab") // for an app that is only now starting
             LineAlerts.shared.onOpen()
         }
         completionHandler()
     }
 
-    /// With the app open, the Saved tab shows the alert already, so no banner.
+    /// With the app open, the Saved tab shows the alert already, so no banner. "Get off" always makes itself heard.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.list])
+        completionHandler(notification.request.content.categoryIdentifier == RideCompanion.category ? [.banner, .sound, .list] : [.list])
     }
 
     #if DEBUG

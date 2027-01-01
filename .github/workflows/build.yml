@@ -46,6 +46,7 @@ jobs:
         run: |
           PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
           test "$(plutil -extract BGTaskSchedulerPermittedIdentifiers.0 raw $PLIST)" = "$(plutil -extract CFBundleIdentifier raw $PLIST).alerts"
+          test "$(plutil -extract NSSupportsLiveActivities raw $PLIST)" = true
           test "$(plutil -extract UIBackgroundModes.0 raw $PLIST)" = fetch
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots')
@@ -112,6 +113,28 @@ jobs:
           done
           xcrun simctl ui "$PHONE" content_size large
           for case in scheduled closed expired loading; do photo "widgets-$case" 20 -widgets YES -widgetCase $case; done
+          # Made-up, with a reminder 20 seconds away: what iOS does with a ride-along's reminders and Live Activity.
+          photo try-ride 45 -widgets YES -widgetCase ride -tryRide YES
+          # After everything above, because the app opens on a trip under way. Waiting, on board, near the end, and the Lock Screen.
+          for look in light dark large; do
+            [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
+            [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large || xcrun simctl ui "$PHONE" content_size large
+            photo "$look-ride-start" 20 -tab plan -planAt 2027-01-04T08:30:00-05:00 -rideAt 2027-01-04T08:30:00-05:00 -startRide YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            for time in 08:42 08:50 09:00 09:10; do photo "$look-ride-${time/:/}" 10 -rideAt "2027-01-04T$time:00-05:00"; done
+            photo "$look-ride-lock" 10 -widgets YES -widgetCase ride
+            xcrun simctl terminate "$PHONE" $APP || true
+            xcrun simctl spawn "$PHONE" defaults delete $APP ride || true
+          done
+          xcrun simctl ui "$PHONE" appearance light; xcrun simctl ui "$PHONE" content_size large
+          # A subway trip with today's live trains, followed for a minute, and then the Dynamic Island over another app.
+          UNION=$(printf '<%s>' "$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')")
+          EGLINTON=$(printf '<%s>' "$(printf '{"kind":"station","name":"Eglinton"}' | xxd -p | tr -d '\n')")
+          photo ride-live 75 -tab plan -startRide YES -tripFrom "$UNION" -tripTo "$EGLINTON"
+          if [[ ride-island == *"$ONLY"* ]]; then
+            xcrun simctl launch "$PHONE" com.apple.Preferences; sleep 8; xcrun simctl io "$PHONE" screenshot screens/ride-island.png
+          fi
+          xcrun simctl spawn "$PHONE" defaults delete $APP ride || true
+          cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/ride.txt" ride.log && while read -r line || [ -n "$line" ]; do echo "::notice::$line"; done < ride.log
           # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
           photo try-alerts 25 -tab explore -tryAlerts YES # not the Saved tab, where seeing the alert removes its notification
           [[ try-alerts == *"$ONLY"* ]] || exit 0

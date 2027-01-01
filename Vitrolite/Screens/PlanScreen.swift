@@ -26,6 +26,17 @@ struct PlanScreen: View {
     var body: some View {
         @Bindable var model = model
         List {
+            if let ride = model.companion.ride {
+                Section("Your Trip") {
+                    Button { model.openRide() } label: {
+                        HStack {
+                            Text("\(ride.trip.from) to \(ride.trip.to)").foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.secondary)
+                        }
+                    }
+                }
+            }
             // "-tripsOnly YES" leaves the form out, to photograph the trips below it.
             if !UserDefaults.standard.bool(forKey: "tripsOnly") { Section {
                 endRow("From", model.origin) { picking = .from }
@@ -68,6 +79,7 @@ struct PlanScreen: View {
             }
         }
         .navigationTitle("Plan a Trip")
+        .navigationDestination(isPresented: $model.showsRide) { RideScreen() }
         .refreshable { attempt += 1 }
         .sheet(item: $picking) { end in
             EndPicker(title: end == .from ? "From" : "To", end: end == .from ? $model.origin : $model.destination)
@@ -157,6 +169,8 @@ struct PlanScreen: View {
         for alert in stations.flatMap({ outages[$0] ?? [] }) where !avoided.contains(alert) { avoided.append(alert) }
         // "-showTrip YES" opens the first trip on the map, for screenshots.
         if UserDefaults.standard.bool(forKey: "showTrip"), let first = options.first { model.showOnMap(first.trip) }
+        // "-startRide YES" starts the first trip, also for screenshots.
+        if UserDefaults.standard.bool(forKey: "startRide"), model.companion.ride == nil, let first = options.first { model.startRide(first.trip) }
     }
 
     /// Without a timetable: subway and LRT only, from live times at the start and the usual gaps after that.
@@ -228,6 +242,9 @@ struct JourneyCard: View {
                 .accessibilityElement(children: .combine)
             }
             Button("Show on Map", systemImage: "map") { model.showOnMap(trip) }
+            if model.companion.canStart(trip) {
+                Button("Tell Me When to Get Off", systemImage: "bell") { model.startRide(trip) }
+            }
         } header: {
             Text(label)
         }

@@ -4,7 +4,10 @@ import WidgetKit
 
 @main
 struct VitroliteWidgets: WidgetBundle {
-    var body: some Widget { NextTrainsWidget() }
+    var body: some Widget {
+        NextTrainsWidget()
+        RideLiveActivity()
+    }
 }
 
 struct NextTrainsWidget: Widget {
