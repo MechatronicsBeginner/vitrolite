@@ -4,7 +4,7 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 
 | What | URL | Notes |
 | --- | --- | --- |
-| Rail arrivals | `ntas.ttc.ca/api/ntas/get-next-train-time/{platform}` | undocumented |
+| Rail arrivals | `ntas.ttc.ca/api/ntas/get-next-train-time/{platform}%7C{platform}…` | undocumented |
 | Vehicles | `gtfsrt.ttc.ca/vehicles/position?format=binary` | buses and streetcars, no rail |
 | Arrivals | `gtfsrt.ttc.ca/trips/update?format=binary` | over 3 MB as text; always use binary |
 | Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
@@ -13,10 +13,11 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 
 **Rail arrivals** return `[{"line":"1","direction":"1","nextTrains":"4, 8, 12","directionText":"Northbound to Finch","stopCode":"13859"}]`.
 `nextTrains` is text. Platform numbers are in `network.json`, per pattern.
-The TTC's firewall refuses an address that asks too often. On 1 January 2027 it answered 403 after about 430 requests in
-15 seconds from a cloud session, and worked again within 15 seconds. The simulator lost answers after far fewer, so the real
-limit is unknown. One pass over every line is 78 requests, so the app asks only for the trains on screen, every 30 seconds.
-After a 403 it pauses 15 seconds and tries once more. Tests cover both.
+Join platforms with `%7C` ("|") to ask for many at once: 224 in one request worked, in 5 seconds. A platform with no trains
+comes back with empty `nextTrains`, so one left out means "no answer". The app asks for 40 at a time.
+
+Ask in batches, not one request per platform: the TTC's firewall answers 403 to an address that sends too many requests.
+Seen on 1 January 2027, when one pass over every line was 78 requests. After a 403 the app pauses 15 seconds and tries once more.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
 number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.

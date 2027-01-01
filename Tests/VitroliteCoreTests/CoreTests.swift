@@ -182,8 +182,7 @@ final class CoreTests: XCTestCase {
         let client = TransitClient(network: network) { url in
             await log.add(url)
             if url.host == "ntas.ttc.ca" {
-                let line = network.patterns.first { $0.platforms.contains(url.lastPathComponent) }!.line.rawValue
-                return Data(#"[{"line":"\#(line)","direction":"1","nextTrains":"2, 7, 12","stopCode":"1"}]"#.utf8)
+                return Self.trains("2, 7, 12", at: url)
             }
             if url.path.hasSuffix("station_information") { return Data(#"{"data":{"stations":[{"station_id":"7000","name":"Fort York","lat":43.6,"lon":-79.4,"capacity":47}]}}"#.utf8) }
             if url.path.hasSuffix("station_status") { return Data(#"{"data":{"stations":[{"station_id":"7000","num_bikes_available":12,"num_bikes_disabled":2,"num_bikes_available_types":{"mechanical":10,"ebike":2},"num_docks_available":33,"is_installed":1,"is_renting":1,"is_returning":1}]}}"#.utf8) }
@@ -193,11 +192,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(union, ["1:0": [2, 7, 12], "1:1": [2, 7, 12]])
         _ = await client.departures(at: "Union")
         let asked = await log.count
-        XCTAssertEqual(asked, 2, "answers are remembered")
+        XCTAssertEqual(asked, 1, "one request for both platforms, and the answer is remembered")
         let positions = try await client.trainPositions(on: network.patterns)
         XCTAssertEqual(positions.count, 10)
         let all = await log.count
-        XCTAssertLessThan(Double(all) * 60 / TransitClient.trainInterval, 200, "the TTC refuses phones that ask too often")
+        XCTAssertLessThanOrEqual(all - asked, 2, "the TTC refuses phones that send a request per platform")
         let board = await client.board(network.pattern("4:0")!)
         XCTAssertEqual(board, [[2, 7, 12], [2, 7, 12], [2, 7, 12], [2, 7, 12], nil])
         let bikes = try await client.bikes()
@@ -209,11 +208,24 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(arrivals.count, 2)
     }
 
+    /// The TTC's answer for every platform in the address, which are separated by "|".
+    private static func trains(_ next: String, at url: URL) -> Data {
+        let rows = url.lastPathComponent.split(separator: "|").map { #"{"line":"1","nextTrains":"\#(next)","stopCode":"\#($0)"}"# }
+        return Data("[\(rows.joined(separator: ","))]".utf8)
+    }
+
+    func testPlatformLeftOutIsNoAnswerNotNoTrains() async {
+        let vaughan = network.pattern("1:0")!, platform = vaughan.platforms[vaughan.boardingIndex("Union")!]
+        let client = TransitClient(network: network) { _ in Data(#"[{"line":"1","nextTrains":"","stopCode":"\#(platform)"}]"#.utf8) }
+        let union = await client.departures(at: "Union")
+        XCTAssertEqual(union, ["1:0": [], "1:1": nil])
+    }
+
     func testRefusalPausesThenTriesOnceMore() async {
         let start = Date()
-        let recovering = TransitClient(network: network, cooldown: 0.3) { _ in
+        let recovering = TransitClient(network: network, cooldown: 0.3) { url in
             if Date().timeIntervalSince(start) < 0.2 { throw TransitError.server("ntas.ttc.ca", 403) }
-            return Data(#"[{"line":"1","nextTrains":"3"}]"#.utf8)
+            return Self.trains("3", at: url)
         }
         let union = await recovering.departures(at: "Union")
         XCTAssertEqual(union, ["1:0": [3], "1:1": [3]])

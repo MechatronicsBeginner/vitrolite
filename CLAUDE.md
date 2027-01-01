@@ -14,14 +14,14 @@
 | Core/Trains.swift (91) | position estimator and tracker |
 | Core/Planner.swift (84) | trip planner (Dijkstra, rapid transit only) |
 | Core/Feeds.swift (188), Protobuf.swift (64) | GTFS-Realtime decoding |
-| Core/TransitClient.swift (169) | every network request, with a short cache |
+| Core/TransitClient.swift (215) | every network request, with a short cache |
 | Core/Places.swift (61) | Explore entries |
-| App/AppModel.swift (239) | all app state, polling, saved settings, navigation |
+| App/AppModel.swift (257) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Map/MarkerArt.swift (152) | marker drawing |
 | Screens/Components.swift (221) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
-| Tests/…/CoreTests.swift (216) | all tests; fake TTC in `testClient` |
+| Tests/…/CoreTests.swift (245) | all tests; fake TTC in `testClient` |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
