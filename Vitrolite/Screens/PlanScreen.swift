@@ -7,6 +7,7 @@ struct PlanScreen: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var options: [Option] = []
     @State private var planning = false
     @State private var message: String?
@@ -21,6 +22,7 @@ struct PlanScreen: View {
     @State private var time = UserDefaults.standard.string(forKey: "planAt").flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date()
     /// Launching with "-pickTime YES" opens the time sheet, for screenshots.
     @State private var pickingTime = UserDefaults.standard.bool(forKey: "pickTime")
+    @ScaledMetric private var endLabel: CGFloat = 44
     /// Where the trip on screen starts and ends, so that a refresh does not look for the phone again.
     @State private var ends: (from: TripEnd, to: TripEnd)?
     @State private var attempt = 0
@@ -52,6 +54,7 @@ struct PlanScreen: View {
                     Button { (model.origin, model.destination) = (model.destination, model.origin) } label: {
                         Image(systemName: "arrow.up.arrow.down").font(.body.weight(.semibold)).frame(width: 44, height: 44)
                             .background(Color(uiColor: .tertiarySystemFill), in: Circle()).contentShape(Circle())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // a larger arrow would leave its circle
                     }
                     .accessibilityLabel("Swap From and To")
                 }
@@ -62,6 +65,7 @@ struct PlanScreen: View {
                 }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
+                .font(.subheadline.weight(.semibold))
             } footer: {
                 if model.stepFreeOnly { Text("Uses only stations, stops and vehicles the TTC marks as accessible. Sidewalks are not checked, and many streetcar stops are not accessible.") }
             } }
@@ -128,6 +132,7 @@ struct PlanScreen: View {
             HStack(spacing: 6) {
                 Image(systemName: "clock").accessibilityHidden(true)
                 Text(when == .now ? "Leave Now" : (when == .depart ? "Depart " : "Arrive by ") + Clock.moment(time, now: Date()))
+                    .lineLimit(textSize.isAccessibilitySize ? nil : 1)
                 Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).accessibilityHidden(true)
             }
             .frame(minHeight: 30)
@@ -140,7 +145,7 @@ struct PlanScreen: View {
     private func endRow(_ label: String, _ end: TripEnd, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             SplitRow(alignment: .firstTextBaseline) {
-                Text(label).foregroundStyle(Color.secondary).frame(minWidth: 44, alignment: .leading)
+                Text(label).foregroundStyle(Color.secondary).frame(minWidth: endLabel, alignment: .leading)
                 Text(end.name).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
             } trailing: { EmptyView() }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -180,8 +185,10 @@ struct PlanScreen: View {
         let answer = await model.journeys.plan(from: from, to: to, stops: model.stops, at: leaving, arriveBy: when == .arrive ? time : nil, stepFree: stepFree, outages: Set(outages.keys), live: times)
         guard !Task.isCancelled else { return }
         if again {
-            guard case .found(let found, _) = answer, !found.isEmpty else { return }
-            clear()
+            if case .found(let found, _) = answer {
+                if found.isEmpty { return }
+                clear()
+            }
         }
         switch answer {
         case .found(let found, let stations):
@@ -194,15 +201,15 @@ struct PlanScreen: View {
             }
         case .notCovered(let starts):
             let reason = starts.map { "The timetable in this app starts on \(Clock.day($0))." } ?? "The timetable in this app does not cover that day."
-            let hint = starts == nil ? "" : " Tap Leave Now to plan from that day on."
+            let hint = starts == nil ? "" : " Choose that day or later to plan any trip."
             guard from.kind == .station, to.kind == .station, when == .now, isNow else {
                 message = reason + hint + " Without it, only trips between two stations that leave now can be planned."
                 return
             }
-            await planBySubway(from.name, to.name, stepFree, reason)
+            await planBySubway(from.name, to.name, stepFree, reason, again)
         case .unreadable:
             guard from.kind == .station, to.kind == .station, when == .now, isNow else { message = "The timetable in this app could not be read."; return }
-            await planBySubway(from.name, to.name, stepFree, "The timetable in this app could not be read.")
+            await planBySubway(from.name, to.name, stepFree, "The timetable in this app could not be read.", again)
         }
     }
 
@@ -223,7 +230,7 @@ struct PlanScreen: View {
     }
 
     /// Without a timetable: subway and LRT only, from live times at the start and the usual gaps after that.
-    private func planBySubway(_ from: String, _ to: String, _ stepFree: Bool, _ reason: String) async {
+    private func planBySubway(_ from: String, _ to: String, _ stepFree: Bool, _ reason: String, _ again: Bool) async {
         let only = reason + " This plan uses the subway and LRT only."
         if stepFree {
             let blocked = [from, to].filter { model.network.stepFree($0) != .yes }
@@ -235,11 +242,12 @@ struct PlanScreen: View {
         let answers = await model.client.departures(at: from)
         guard !Task.isCancelled else { return }
         let state = model.state(answers) { id in model.network.pattern(id)?.boardingIndex(from).map { (pattern: id, index: $0) } }
-        if state.opening != nil { closed = state; return }
+        if state.opening != nil { (options, message, closed) = ([], nil, state); return }
         var waits: [String: Double]?, averaged: Set<String> = []
         if answers.values.contains(where: { $0 != nil }) {
             (waits, averaged) = model.planner.firstWaits(answers)
             guard waits?.isEmpty == false else {
+                if again { return }
                 message = state == .running ? "No trains are predicted at \(from) right now." : nil
                 closed = state
                 return
@@ -248,9 +256,10 @@ struct PlanScreen: View {
         let now = Date(), outages = stepFree ? model.elevatorOutages : [:]
         let found = stepFree ? model.planner.stepFreeOptions(from: from, to: to, outages: Set(outages.keys), firstWait: waits)
             : (options: model.planner.options(from: from, to: to, stepFree: false, firstWait: waits), avoided: [])
+        if again, found.options.isEmpty { return }
         show(found.options.map { option in
             (option.label, Journey(option.trip, leaving: now, liveStart: waits != nil && !averaged.contains(option.trip.legs[0].pattern.id), network: model.network))
-        }, avoiding: found.avoided, outages)
+        }, avoiding: found.avoided, outages, first: !again)
         message = !options.isEmpty ? only
             : avoided.isEmpty ? "No trip was found between these stations right now."
             : "No step-free trip right now. The TTC reports an elevator problem at \(found.avoided.formatted()). Choose a station nearby, or turn the option off."
@@ -297,5 +306,6 @@ private struct TimeSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color(uiColor: .systemGroupedBackground)) // glass lets the coloured bars behind it show through the dials
     }
 }

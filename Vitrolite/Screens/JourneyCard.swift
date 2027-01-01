@@ -99,6 +99,7 @@ struct JourneyCard: View {
 /// What the TTC says about the routes of a trip, in its own words. Long ones are cut, never reworded, and a tap shows the rest.
 struct TripAlerts: View {
     let alerts: [ServiceAlert]
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var open = false
 
     var body: some View {
@@ -109,7 +110,7 @@ struct TripAlerts: View {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color(uiColor: .warning)).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(alert.heading.capitalized).font(.subheadline.weight(.bold)).foregroundStyle(Color(uiColor: .warning))
-                            Text(alert.title).font(.subheadline).foregroundStyle(Color.primary).lineLimit(open ? nil : 2)
+                            Text(alert.title).font(.subheadline).foregroundStyle(Color.primary).lineLimit(open ? nil : textSize.isAccessibilitySize ? 5 : 2)
                             if open, !alert.detail.isEmpty, alert.detail != alert.title { Text(alert.detail).font(.footnote).foregroundStyle(Color.secondary) }
                         }
                     }
@@ -265,14 +266,18 @@ struct WrappingRow: Layout {
 
     private func places(_ subviews: Subviews, within width: CGFloat) -> (spots: [CGRect], size: CGSize) {
         var spots: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        var first = 0 // of the line being filled
+        /// Centres a finished line, because its views differ in height.
+        func finish() { for i in first..<spots.count { spots[i].origin.y += (line - spots[i].height) / 2 }; first = spots.count }
         for view in subviews {
             let size = view.sizeThatFits(.unspecified)
-            if x > 0, x + size.width > width { (x, y, line) = (0, y + line + spacing, 0) }
+            if x > 0, x + size.width > width { finish(); (x, y, line) = (0, y + line + spacing, 0) }
             spots.append(CGRect(x: x, y: y, width: size.width, height: size.height))
             x += size.width + spacing
             line = max(line, size.height)
             widest = max(widest, x - spacing)
         }
+        finish()
         return (spots, CGSize(width: widest, height: y + line))
     }
 

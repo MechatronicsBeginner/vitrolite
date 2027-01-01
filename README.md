@@ -1,7 +1,7 @@
 # Vitrolite
 
 Live Toronto transit for iPhone and iPad, in Swift: subway and LRT trains, streetcars, buses and Bike Share.
-SwiftUI screens, Apple Maps, no third-party code, no server, no API key. iOS 17 or newer.
+SwiftUI screens, Apple Maps, no third-party code, no server, no API key. iOS 27 or newer.
 Named after the glass tile in the original 1954 subway stations.
 
 ## What it does
@@ -45,7 +45,7 @@ The app reaches the phone through Apple's TestFlight. Setup happens once, all of
 
 For each build: Actions tab, **Build**, Run workflow on `main`, tick TestFlight. Builds last 90 days.
 
-With a Mac: open `Vitrolite.xcodeproj` in Xcode 16 or newer, pick your team, press Run.
+With a Mac: open `Vitrolite.xcodeproj` in Xcode 27 or newer, pick your team, press Run.
 
 ## What is real
 

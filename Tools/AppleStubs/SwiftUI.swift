@@ -67,7 +67,7 @@ public struct ScrollView<C: View>: Prim { public init(_ axes: Axis.Set = .vertic
 public enum Axis { public struct Set: OptionSet { public init(rawValue: Int) { self.rawValue = rawValue }; public let rawValue: Int; public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) } }
 public struct ScrollIndicatorVisibility { public static let hidden = Self() }
 public struct ToolbarPlacement { public static let tabBar = Self() }
-@available(iOS 26, *) public struct Glass { public static let regular = Self(); public func interactive(_ b: Bool = true) -> Glass { self } }
+public struct Glass { public static let regular = Self(); public func interactive(_ b: Bool = true) -> Glass { self } }
 public struct NavigationStack<C: View>: Prim { public init(@ViewBuilder root: () -> C) {} }
 public struct TabView<S: Hashable, C: View>: Prim { public init(selection: Binding<S>?, @ViewBuilder content: () -> C) {} }
 public struct ForEach<D: RandomAccessCollection, ID: Hashable, C: View>: Prim { public init(_ d: D, id: KeyPath<D.Element, ID>, @ViewBuilder content: @escaping (D.Element) -> C) {}; public init(_ d: D, @ViewBuilder content: @escaping (D.Element) -> C) where D.Element: Identifiable, ID == D.Element.ID {} }
@@ -102,7 +102,7 @@ public extension View {
   func redacted(reason: RedactionReasons) -> some View { Mod() }; func onOpenURL(perform: @escaping (URL) -> Void) -> some View { Mod() }
   func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func dynamicTypeSize(_ r: PartialRangeThrough<DynamicTypeSize>) -> some View { Mod() }; func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
-  @available(iOS 26, *) func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(maxWidth: CGFloat?, minHeight: CGFloat?, alignment: Alignment) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
+  func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(maxWidth: CGFloat?, minHeight: CGFloat?, alignment: Alignment) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }
   func task(_ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }; func task<T: Equatable>(id: T, _ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }
   func tabItem<V: View>(@ViewBuilder _ l: () -> V) -> some View { Mod() }; func tag<V: Hashable>(_ v: V) -> some View { Mod() }
@@ -145,11 +145,12 @@ public extension Layout { @MainActor func callAsFunction<V: View>(@ViewBuilder _
 public struct LayoutSubview { public func sizeThatFits(_ p: ProposedViewSize) -> CGSize { .zero }; public func place(at position: CGPoint, anchor: UnitPoint = .top, proposal: ProposedViewSize) {} }
 public struct LayoutSubviews: RandomAccessCollection { public var startIndex: Int { 0 }; public var endIndex: Int { 0 }; public subscript(i: Int) -> LayoutSubview { .init() } }
 public struct ProposedViewSize { public var width: CGFloat?, height: CGFloat?; public static let unspecified = Self() }
-@available(iOS 26, *) public struct ScrollEdgeEffectStyle { public static var hard: Self { .init() } }
+public struct ScrollEdgeEffectStyle { public static var hard: Self { .init() } }
 public struct ButtonBorderShape { public static let capsule = Self() }
 public protocol ToggleStyle {}; public struct ButtonToggleStyle: ToggleStyle {}; public extension ToggleStyle where Self == ButtonToggleStyle { static var button: Self { .init() } }
 public protocol DatePickerStyle {}; public struct WheelDatePickerStyle: DatePickerStyle {}; public extension DatePickerStyle where Self == WheelDatePickerStyle { static var wheel: Self { .init() } }
 public extension View {
-  @available(iOS 26, *) func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { Mod() }
+  func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { Mod() }
   func buttonBorderShape(_ s: ButtonBorderShape) -> some View { Mod() }; func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { Mod() }; func datePickerStyle<S: DatePickerStyle>(_ s: S) -> some View { Mod() }; func labelsHidden() -> some View { Mod() }
 }
+public extension View { func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { Mod() } }

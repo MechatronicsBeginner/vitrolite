@@ -43,11 +43,13 @@ platforms are dropped. A platform it leaves out is "no answer", never "no trains
 **Stopped lines**: on 1 January 2027 `ntas` kept answering for Line 6 with the same minutes. At 32 of 36 platforms nothing changed from
 9:41 to 10:12, and at 31 of 34 nothing changed in 160 seconds from 10:13, while no platform on any other line stayed the same. Line 6 in the
 official feed is no help: it is stuck at 1 December 2026.
-- `live-lines.yml` asks for every platform three times over 4.5 minutes, every 15 minutes, and puts `{"stopped":["6"]}` on the `live-lines` branch.
+- `live-lines.yml` asks for every platform three times over 4.5 minutes, and puts `{"stopped":["6"]}` on the `live-lines` branch.
   Half the platforms unchanged in both gaps means stopped, under 30% means live, and anything else keeps the last state, as at night.
 - The app reads that from `raw.githubusercontent.com` before it shows a time, and shows the timetable for those lines. With no answer it uses
   the last one, and on a new phone it treats Line 6 as stopped. A line comes back without an app update.
-- It is not instant: GitHub starts scheduled jobs late, and keeps files for five minutes. Moving times are also no proof that they are right.
+- It is asked to run three times an hour, but GitHub started no scheduled run in its first four hours on 1 January 2027. Until one runs, the
+  state changes only when somebody starts the workflow by hand or changes its files. `timetable.yml` depends on the same scheduler.
+- It is not instant either: GitHub keeps files for five minutes. Moving times are also no proof that they are right.
 - If the job fails, the last state stays. GitHub emails the owner about failures, and when it turns off schedules in a repo idle for 60 days.
 
 `LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.

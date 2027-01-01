@@ -1,7 +1,7 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
-# Use [shots=vehicles] instead to take only the pictures with that word in their name, in a few minutes.
+# Use [shots=vehicles] instead to take only the pictures with that word in their name, or [shots=trip|saved] for either of two.
 # Add [live] to ask the TTC which stop IDs its arrivals use, and whether its alerts keep their IDs.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
@@ -27,7 +27,7 @@ jobs:
   iphone:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60 # the full set of pictures took 22 minutes before the last ones were added
     steps:
       - uses: actions/checkout@v4
@@ -60,15 +60,20 @@ jobs:
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           mkdir -p screens
-          ONLY=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[shots=\([a-z-]*\)\].*/\1/p' | head -1)
+          ONLY=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[shots=\([a-z|-]*\)\].*/\1/p' | head -1)
           photo() { # file name, seconds to wait, launch arguments
-            case "$1" in *"$ONLY"*) ;; *) return 0 ;; esac
+            [[ $1 =~ $ONLY ]] || return 0
             local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$PHONE" $APP || true
             xcrun simctl launch "$PHONE" $APP "$@"
             sleep "$wait"
-            xcrun simctl io "$PHONE" screenshot "screens/$name.png"
-            sips -Z 1100 "screens/$name.png" > /dev/null
+            # An iOS 27 simulator is slow for its first minutes. A picture under 30 KB is a blank screen, so look again.
+            for try in 1 2 3 4 5 6 7 8 9 10; do
+              xcrun simctl io "$PHONE" screenshot "screens/$name.png" && sips -Z 1100 "screens/$name.png" > /dev/null &&
+                [ "$(stat -f %z "screens/$name.png")" -gt 30000 ] && return 0
+              sleep 15
+            done
+            echo "::warning::$name stayed blank"
           }
           photo first-launch 15 -tab map # the first ever launch is the slowest, so it gets its own picture
           for look in light dark large; do
@@ -115,6 +120,8 @@ jobs:
             xcrun simctl privacy "$PHONE" grant location $APP; xcrun simctl location "$PHONE" set 43.6537,-79.4668
             RECENT="<$(printf '[{"kind":"station","name":"Pape"},{"kind":"address","name":"Leslieville","coordinate":{"lat":43.6626,"lon":-79.3357}}]' | xxd -p | tr -d '\n')>"
             photo "$look-trip-picker" 15 -tab plan -pickEnd YES -recentPlaces "$RECENT"
+            # Between two stations, so the first ride is live even on a day the timetable does not cover.
+            photo "$look-trip-live" 20 -tab plan -tripFrom "<$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')>" -tripTo "<$(printf '{"kind":"station","name":"Kennedy"}' | xxd -p | tr -d '\n')>"
             photo "$look-trip-now" 20 -tab plan -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
@@ -137,14 +144,14 @@ jobs:
           UNION=$(printf '<%s>' "$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')")
           EGLINTON=$(printf '<%s>' "$(printf '{"kind":"station","name":"Eglinton"}' | xxd -p | tr -d '\n')")
           photo ride-live 75 -tab plan -startRide YES -tripFrom "$UNION" -tripTo "$EGLINTON"
-          if [[ ride-island == *"$ONLY"* ]]; then
+          if [[ ride-island =~ $ONLY ]]; then
             xcrun simctl launch "$PHONE" com.apple.Preferences; sleep 8; xcrun simctl io "$PHONE" screenshot screens/ride-island.png
           fi
           xcrun simctl spawn "$PHONE" defaults delete $APP ride || true
           cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/ride.txt" ride.log && while read -r line || [ -n "$line" ]; do echo "::notice::$line"; done < ride.log
           # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
           photo try-alerts 25 -tab explore -tryAlerts YES # not the Saved tab, where seeing the alert removes its notification
-          [[ try-alerts == *"$ONLY"* ]] || exit 0
+          [[ try-alerts =~ $ONLY ]] || exit 0
           cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/alerts.txt" alerts.log; cat alerts.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -154,7 +161,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (inputs.testflight || contains(github.event.head_commit.message, '[testflight]'))
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
     steps:
