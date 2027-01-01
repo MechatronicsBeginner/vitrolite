@@ -26,6 +26,8 @@ struct ChosenLineAlerts: View {
 struct AlertSettingsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    /// "-lowerHalf YES" leaves out the lines, so a screenshot reaches the end.
+    private let lowerHalf = UserDefaults.standard.bool(forKey: "lowerHalf")
 
     var body: some View {
         @Bindable var alerts = model.lineAlerts
@@ -37,21 +39,7 @@ struct AlertSettingsScreen: View {
             }
             if alerts.watch.isOn {
                 blocked
-                Section {
-                    ForEach(TransitLine.allCases) { line in
-                        Toggle(isOn: $alerts.watch.lines[line]) {
-                            HStack(spacing: 12) {
-                                LineBullet(line)
-                                Text(line.name)
-                            }
-                        }
-                    }
-                    Toggle("Elevator Outages", isOn: $alerts.watch.elevators)
-                } header: {
-                    Text("Lines")
-                } footer: {
-                    Text("Elevator outages are for stations on these lines.")
-                }
+                if !lowerHalf { lines($alerts.watch) }
                 Section {
                     NavigationLink { DaysScreen() } label: { LabeledContent("Days") { Text(alerts.watch.daysText) } }
                     DatePicker("From", selection: $alerts.watch.start.clock, displayedComponents: .hourAndMinute)
@@ -65,12 +53,28 @@ struct AlertSettingsScreen: View {
                 history
             }
         }
-        // "-scrollToEnd YES" photographs the lower half.
-        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "scrollToEnd") ? .bottom : nil)
         .navigationTitle("Alerts for Your Lines")
         .navigationBarTitleDisplayMode(.inline)
         // Someone may come back from the Settings app with a different answer.
         .task(id: scenePhase) { await alerts.readPermissions() }
+    }
+
+    private func lines(_ watch: Binding<AlertWatch>) -> some View {
+        Section {
+            ForEach(TransitLine.allCases) { line in
+                Toggle(isOn: watch.lines[line]) {
+                    HStack(spacing: 12) {
+                        LineBullet(line)
+                        Text(line.name)
+                    }
+                }
+            }
+            Toggle("Elevator Outages", isOn: watch.elevators)
+        } header: {
+            Text("Lines")
+        } footer: {
+            Text("Elevator outages are for stations on these lines.")
+        }
     }
 
     /// What stops notifications, each with its remedy.

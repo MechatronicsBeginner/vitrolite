@@ -92,7 +92,7 @@ jobs:
             # Lines 1 and 2, weekdays 7 to 7, with elevators. Saved settings are JSON data, written here in hexadecimal.
             WATCH="<$(printf '{"isOn":true,"lines":["1","2"],"elevators":true,"days":[2,3,4,5,6],"start":420,"end":1140}' | xxd -p | tr -d '\n')>"
             photo "$look-alert-settings" 12 -tab saved -alertSettings YES -alertWatch "$WATCH"
-            photo "$look-alert-settings-end" 12 -tab saved -alertSettings YES -scrollToEnd YES -alertWatch "$WATCH"
+            photo "$look-alert-settings-end" 12 -tab saved -alertSettings YES -lowerHalf YES -alertWatch "$WATCH"
             photo "$look-alerts-saved" 12 -tab saved -alertWatch "$WATCH"
             photo "$look-alerts-badge" 12 -tab explore -alertWatch "$WATCH" -alertMemory '<7b22656e7472696573223a7b7d7d>'
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
