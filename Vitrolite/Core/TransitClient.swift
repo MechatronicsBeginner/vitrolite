@@ -236,6 +236,17 @@ final class TransitClient: Sendable {
         return (all.byStop[id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
     }
 
+    /// Live minutes to the next night buses, by option. One with no time anywhere near is left out.
+    func arrivals(of options: [NightOption], now: Date = Date()) async throws -> [NightOption.ID: NightTimes] {
+        var byStop: [Stop: [Arrival]] = [:]
+        for stop in Set(options.flatMap(\.stops).map(\.stop)) {
+            do { byStop[stop] = try await arrivals(at: stop, now: now) } catch TransitError.stopNotCovered { continue }
+        }
+        var found: [NightOption.ID: NightTimes] = [:]
+        for option in options { found[option.id] = option.live(now: now) { byStop[$0] ?? [] } }
+        return found
+    }
+
     private func feed(_ path: String) async throws -> Data { try await fetch(Self.feedAddress(path)) }
     private static func feedAddress(_ path: String) -> URL { URL(string: "https://gtfsrt.ttc.ca/\(path)?format=binary")! }
 

@@ -27,7 +27,7 @@ jobs:
     needs: test
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
     runs-on: macos-26
-    timeout-minutes: 45 # the full set of pictures took 22 minutes before the last ones were added
+    timeout-minutes: 60 # the full set of pictures took 22 minutes before the last ones were added
     steps:
       - uses: actions/checkout@v4
       - name: Build for iPhone
@@ -38,7 +38,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
-        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json
+        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json && test -f night.json
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
@@ -69,6 +69,13 @@ jobs:
             # Line 6 without live times: alone, and at Finch West beside Line 1, which stays live.
             photo "$look-stopped-line" 12 -tab arrivals -line '<223622>' -timetableAt 2027-01-04T08:30:00-05:00
             photo "$look-stopped-station" 12 -tab map -station "Finch West" -timetableAt 2027-01-04T08:30:00-05:00
+            photo "$look-stopped-closed" 12 -tab map -station "Finch West" -closedAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-map" 12 -tab map -closedAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-night" 12 -tab map -night YES -closedAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-station" 12 -tab map -station Spadina -closedAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-plan" 12 -tab plan -closedAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-failed" 12 -tab map -station Kennedy -scheduledAt 2027-01-05T03:00:00-05:00
+            photo "$look-closed-line" 12 -tab arrivals -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-station-alerts" 12 -tab map -station Spadina # an escalator is out there until April 2027
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done

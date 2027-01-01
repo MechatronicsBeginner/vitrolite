@@ -11,6 +11,7 @@ enum MapSelection: Hashable, Identifiable {
     case vehicle(String)
     case bikes(String)
     case nearby
+    case nightBuses
 
     var id: String {
         switch self {
@@ -20,6 +21,7 @@ enum MapSelection: Hashable, Identifiable {
         case .vehicle(let id): "vehicle-" + id
         case .bikes(let id): "bikes-" + id
         case .nearby: "nearby"
+        case .nightBuses: "night"
         }
     }
 }
@@ -44,6 +46,7 @@ final class AppModel {
     let network: TransitNetwork
     let stops: [Stop]
     let routeNames: [String: String]
+    let night: NightNetwork?
     /// For when nothing live answers. Replaced when a newer one is downloaded.
     private(set) var timetable: Timetable?
     private let timetables: TimetableStore
@@ -59,6 +62,8 @@ final class AppModel {
     private(set) var alertsChecked: Date?
     private(set) var problems: [Feed: String] = [:]
     private(set) var trainsLoaded = false
+    /// Whether any line is running. Nil until the first answer about all of them.
+    private(set) var subway: SubwayState?
     /// Subway times are coming from the TTC's second feed, which has gaps.
     private(set) var onBackup = false
     /// Lines with no live trains or times, because the TTC's stopped changing.
@@ -94,19 +99,25 @@ final class AppModel {
     private let pretendNow: Date?
     #endif
 
-    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?, timetables: TimetableStore) {
+    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?, timetables: TimetableStore, night: NightNetwork?) {
         self.network = network
         self.stops = stops
         self.routeNames = routeNames
         self.timetable = timetable
+        self.night = night
         self.timetables = timetables
         let lines = LineCheck(file: LineCheck.standardFile)
         #if DEBUG
         // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
+        // "-closedAt 2027-01-05T03:00:00-05:00" photographs a closed subway: the TTC answers, and has no trains.
         // "-timetableAt" moves only the timetable to that moment, and leaves live times alone.
         func date(_ key: String) -> Date? { UserDefaults.standard.string(forKey: key).flatMap { ISO8601DateFormatter().date(from: $0) } }
-        pretendNow = date("scheduledAt") ?? date("timetableAt")
-        client = date("scheduledAt") == nil ? TransitClient(network: network, stops: stops, lines: lines) : TransitClient(network: network, stops: stops, lines: lines) { url in
+        let closedAt = date("closedAt"), pretendFeeds = date("scheduledAt") ?? closedAt
+        pretendNow = pretendFeeds ?? date("timetableAt")
+        client = pretendFeeds == nil ? TransitClient(network: network, stops: stops, lines: lines) : TransitClient(network: network, stops: stops, lines: lines) { url in
+            if closedAt != nil, url.host == "ntas.ttc.ca" {
+                return try JSONEncoder().encode(url.lastPathComponent.split(separator: "|").map { ["stopCode": String($0), "nextTrains": ""] })
+            }
             if url.host == "ntas.ttc.ca" || url.path.hasPrefix("/trips/subway") { throw URLError(.cannotConnectToHost) }
             return try await TransitClient.live(url)
         }
@@ -125,21 +136,25 @@ final class AppModel {
         palette = Store.load("palette") ?? .standard
         // "-station Union" opens with that station's sheet up, also for screenshots.
         if let name = UserDefaults.standard.string(forKey: "station"), network.stations[name] != nil { selection = .station(name) }
+        // "-night YES" opens with the night buses, for screenshots too.
+        if UserDefaults.standard.bool(forKey: "night") { selection = .nightBuses }
     }
 
     static func load() async throws -> AppModel {
-        let (network, stops, routes, timetable, timetables) = try await Task.detached(priority: .userInitiated) {
+        let (network, stops, routes, timetable, timetables, night) = try await Task.detached(priority: .userInitiated) {
             func file(_ name: String) throws -> Data {
                 guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 return try Data(contentsOf: url)
             }
             let network = try TransitNetwork(json: file("network"))
             let timetables = TimetableStore(network: network, file: TimetableStore.standardFile)
-            return (network, try Stop.load(json: file("stops")),
+            let stops = try Stop.load(json: file("stops"))
+            return (network, stops,
                     try JSONDecoder().decode([String: String].self, from: file("routes")),
-                    timetables.load(bundled: try? file("timetable"), now: Date()), timetables) // the app still works without a timetable
+                    timetables.load(bundled: try? file("timetable"), now: Date()), timetables, // the app still works without a timetable
+                    try? NightNetwork(json: file("night"), stops: stops))
         }.value
-        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable, timetables: timetables)
+        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable, timetables: timetables, night: night)
     }
 
     // MARK: Live feeds
@@ -196,6 +211,12 @@ final class AppModel {
             }
             trainsLoaded = trainsAsked.count == network.patterns.count
         }
+        // A stopped line says nothing either way, and the backup's gaps are no proof that the subway is closed.
+        let working = network.patterns.filter { !stoppedLines.contains($0.line) }, watched = working.isEmpty ? network.patterns : working
+        let silent = problems[.trains] != nil || working.isEmpty || onBackup && allTrains.isEmpty
+        let live: [[Int]?] = problems[.trains] == nil && !allTrains.isEmpty ? [[0]] : silent ? [nil] : [[]]
+        subway = !trainsLoaded && problems[.trains] == nil ? nil
+            : SubwayState(live: live, hours: live == [[0]] ? nil : timetable?.hours(watched.map { ($0.id, nil) }, at: now))
     }
 
     private func loadVehicles() async {
@@ -250,13 +271,32 @@ final class AppModel {
     func trains(on pattern: Pattern) -> [Train] { trackers[pattern.id]?.trains ?? [] }
     var allTrains: [Train] { network.patterns.flatMap(trains) }
 
-    /// The timetable's next trains by key, or nil while anything live is still answering.
-    func scheduled<Key: Hashable>(insteadOf answers: [Key: [Int]?], _ place: (Key) -> (pattern: String, index: Int)?) -> [Key: [Date]]? {
-        guard Timetable.standsIn(for: answers.values) else { return nil }
-        var now = Date()
+    /// The time for anything read from the timetable.
+    var now: Date {
         #if DEBUG
-        now = pretendNow ?? now
+        pretendNow ?? Date()
+        #else
+        Date()
         #endif
+    }
+
+    /// The first train of each line that is closed now, by the timetable.
+    var openings: [TransitLine: Date] {
+        var found: [TransitLine: Date] = [:]
+        for line in TransitLine.allCases {
+            if case .closed(let opening)? = timetable?.hours(network.patterns(on: line).map { ($0.id, nil) }, at: now) { found[line] = opening }
+        }
+        return found
+    }
+
+    /// Whether trains run at these places now.
+    func state<Key: Hashable>(_ answers: [Key: [Int]?], _ place: (Key) -> (pattern: String, index: Int)?) -> SubwayState {
+        SubwayState(live: answers.values, hours: timetable?.hours(answers.keys.compactMap(place).map { ($0.pattern, $0.index) }, at: now))
+    }
+
+    /// The timetable's next trains by key, for when nothing live answers or the subway is closed. Otherwise nil.
+    func scheduled<Key: Hashable>(insteadOf answers: [Key: [Int]?], _ state: SubwayState, _ place: (Key) -> (pattern: String, index: Int)?) -> [Key: [Date]]? {
+        guard Timetable.standsIn(for: answers.values) || state.opening != nil else { return nil }
         var times: [Key: [Date]] = [:]
         for key in answers.keys {
             if let place = place(key) { times[key] = timetable?.departures(place.pattern, at: place.index, after: now) }
@@ -302,6 +342,15 @@ final class AppModel {
     }
 
     func isSaved(_ stop: Stop) -> Bool { savedStops.contains { $0.id == stop.id } }
+
+    /// Opens the night page, with the buses and streetcars themselves on the map.
+    func showNightBuses() {
+        layers.buses = true
+        layers.streetcars = true
+        shownTrip = nil
+        tab = .map
+        selection = .nightBuses
+    }
 
     func findNearby() async {
         locationProblem = nil

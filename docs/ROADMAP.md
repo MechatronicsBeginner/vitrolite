@@ -17,6 +17,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 | 13 | Follow the TTC's new stop IDs | S | built; the live feed switched on 1 January 2027, and is checked once more on 3 January |
+| 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 
 ## 1. First build on the phone
@@ -130,6 +131,13 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - The app returns to `ntas` by itself.
 - Both seem to share one TTC system, so this covers an `ntas` outage, not a wider one. The timetable covers that.
 - Checked on a weekday: gaps and agreement measured again, and recorded in FEEDS.md.
+
+## 14. Night buses when the subway is closed
+- "Closed" needs the live source to answer with no trains and the timetable to have a gap of over 90 minutes. A failed feed is
+  reported as failed, and only adds what the timetable says. No trains while the timetable has some is reported as just that.
+- Station pages, the map, Arrivals and Plan then lead to the Blue Night routes nearby, with live times and no scheduled ones.
+- `night.json` lists each route's stops, not its times. `Tools/night.py` rebuilds it; that is not on the weekly job yet.
+- Left: what `ntas` really answers overnight, seen at 3 a.m. Planning a night trip is item 7.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

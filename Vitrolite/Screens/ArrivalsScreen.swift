@@ -6,6 +6,7 @@ struct ArrivalsScreen: View {
     @State private var direction = 0
     @State private var rows: [[Int]?] = []
     @State private var scheduled: [Int: [Date]]?
+    @State private var state: SubwayState?
     @State private var loaded: String?
     @ScaledMetric private var rowHeight: CGFloat = 62
     @Environment(\.dynamicTypeSize) private var textSize
@@ -46,7 +47,13 @@ struct ArrivalsScreen: View {
                 } else if scheduled == nil, model.onBackup {
                     BackupNote()
                 }
-                if loaded == pattern.id, let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty, stopped: model.stoppedLines.contains(pattern.line) ? pattern.line : nil) }
+                if loaded == pattern.id, let state {
+                    SubwayNote(state: state)
+                    if state.offersNightBuses { Button("Night Buses", systemImage: "moon.stars") { model.showNightBuses() }.buttonStyle(.bordered) }
+                }
+                if loaded == pattern.id, let scheduled, state?.opening == nil { 
+                    ScheduledNote(hasTimes: !scheduled.isEmpty, stopped: model.stoppedLines.contains(pattern.line) ? pattern.line : nil)
+                 }
                 diagram(pattern)
             }
             .padding(16)
@@ -65,7 +72,9 @@ struct ArrivalsScreen: View {
                 loaded = pattern.id
                 // The last stop has no departures, so its missing answer means nothing.
                 let boarding = Dictionary(uniqueKeysWithValues: answer.indices.dropLast().map { ($0, answer[$0]) })
-                scheduled = model.scheduled(insteadOf: boarding) { (pattern: pattern.id, index: $0) }
+                let now = model.state(boarding) { (pattern: pattern.id, index: $0) }
+                state = now
+                scheduled = model.scheduled(insteadOf: boarding, now) { (pattern: pattern.id, index: $0) }
             }
         }
     }
