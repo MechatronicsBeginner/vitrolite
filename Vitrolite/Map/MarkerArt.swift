@@ -105,7 +105,7 @@ enum MarkerArt {
         let box = (width * width + height * height).squareRoot() + 20 * scale, center = CGPoint(x: box / 2, y: box / 2)
         let arrow = heading.map { heading in
             let edge = CGFloat(Badge.edge(width: Double(width), height: Double(height), corner: Double(corner), degrees: Double(heading)))
-            return triangle(tip: -edge - 6 * scale, base: -edge + 2 * scale, half: 6 * scale)
+            return triangle(tip: -edge - 7 * scale, base: -edge + 8 * scale, half: 8.5 * scale) // wide part hidden inside, or it sticks out at corners
         }
         return draw(box, box, offset: keepRight(kind, heading, by: height / 2)) { context in
             let body = UIBezierPath(roundedRect: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height), cornerRadius: corner)
