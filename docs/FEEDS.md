@@ -47,7 +47,11 @@ first, and later names are directions. Trust the name over the `stop_id`s: Museu
 **Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
 
 **Route names**: `routes.json` came from an extract that lacked 15 routes, the new 345 and 373 night buses among them. Added on
-1 January 2027 from ttc.ca. The TTC's maps are its copyright: cite them by title and date, never commit them.
+1 January 2027 from ttc.ca, and every bus and streetcar name matched the City timetable that day. The TTC's maps are its copyright: cite them by title and date, never commit them.
+
+**Stop IDs are changing.** In the City timetable posted 31 December 2026, for service from 3 January 2027, every `stop_id` is the
+number on the pole. `stops.json` has the older IDs, and the feed still used those early on 1 January 2027. 5,370 IDs exist in both
+sets but mean different stops, typically 12 km apart. If the live feed switches, the app would show another stop's times with no error.
 
 **Files**: `stops.json` rows are `[id, code, name, lat, lon]`. `network.json` patterns are keyed `line:direction` with
 `stops` (platforms), `names` and `t` (minutes from the start).
