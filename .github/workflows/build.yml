@@ -99,6 +99,7 @@ jobs:
             end() { printf '<%s>' "$(printf '{"kind":"address","name":"%s","coordinate":{"lat":%s,"lon":%s}}' "$1" "$2" "$3" | xxd -p | tr -d '\n')"; }
             PARK=$(end "High Park" 43.6465 -79.4637) LESLIE=$(end "Leslieville" 43.6626 -79.3357)
             photo "$look-trip-day" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-steps" 15 -tab plan -tripsOnly YES -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-night" 15 -tab plan -planAt 2027-01-05T03:00:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-picker" 12 -tab plan -pickEnd YES

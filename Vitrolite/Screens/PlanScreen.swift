@@ -26,7 +26,8 @@ struct PlanScreen: View {
     var body: some View {
         @Bindable var model = model
         List {
-            Section {
+            // "-tripsOnly YES" leaves the form out, to photograph the trips below it.
+            if !UserDefaults.standard.bool(forKey: "tripsOnly") { Section {
                 endRow("From", model.origin) { picking = .from }
                 endRow("To", model.destination) { picking = .to }
                 Button("Swap", systemImage: "arrow.up.arrow.down") { (model.origin, model.destination) = (model.destination, model.origin) }
@@ -35,7 +36,7 @@ struct PlanScreen: View {
                 Toggle("Step-Free Only", isOn: $model.stepFreeOnly)
             } footer: {
                 if model.stepFreeOnly { Text("Uses only stations, stops and vehicles the TTC marks as accessible. Sidewalks are not checked, and many streetcar stops are not accessible.") }
-            }
+            } }
             if planning { HStack { Text("Planning"); Spacer(); ProgressView() }.foregroundStyle(.secondary) }
             if let message {
                 Section {
@@ -137,8 +138,9 @@ struct PlanScreen: View {
             }
         case .notCovered(let starts):
             let reason = starts.map { "The timetable in this app starts on \(Clock.day($0))." } ?? "The timetable in this app does not cover that day."
+            let hint = starts == nil ? "" : " Use Leave Later to plan from that day on."
             guard from.kind == .station, to.kind == .station, isNow else {
-                message = reason + " Until then, only trips between two stations that leave now can be planned."
+                message = reason + hint + " Without it, only trips between two stations that leave now can be planned."
                 return
             }
             await planBySubway(from.name, to.name, stepFree, reason)
@@ -239,8 +241,8 @@ struct JourneyCard: View {
             Text(ride.from.name).font(.headline)
             Text("Toward \(ride.toward)").font(.subheadline)
             switch ride.source {
-            case .live: Label("\(time), live", systemImage: "dot.radiowaves.left.and.right").font(.subheadline.weight(.semibold))
-            case .scheduled: Label("\(time), scheduled", systemImage: "calendar").font(.subheadline)
+            case .live: timing("\(time), live", "dot.radiowaves.left.and.right").fontWeight(.semibold)
+            case .scheduled: timing("\(time), scheduled", "calendar")
             case .average: Text("Wait about \(wait) min, the usual average").font(.subheadline)
             }
             if ride.branchUnclear {
@@ -248,6 +250,14 @@ struct JourneyCard: View {
             }
             Text("Ride \(ride.stops) stop\(ride.stops == 1 ? "" : "s"), \(max(1, Int(ride.minutes.rounded()))) min, to \(ride.to.name)").font(.subheadline)
         }
+    }
+
+    private func timing(_ text: String, _ icon: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: icon).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(text)
+        }
+        .font(.subheadline)
     }
 
     /// Time drawn to scale: dashed for waiting and walking, solid for riding.
