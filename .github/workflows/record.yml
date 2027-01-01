@@ -20,7 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 Tools/test_log_trains.py
-      - run: swift build --build-tests > build.log 2>&1 || { grep error: build.log; exit 1; }
+      - name: Build the replay now, so a broken one shows before the recording
+        run: |
+          swift build --build-tests > build.log 2>&1 || { grep 'error:' build.log; exit 1; }
       - run: python3 Tools/log_trains.py trains.jsonl --minutes "$MINUTES" --start "$START"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -29,5 +31,5 @@ jobs:
         if: always()
         shell: bash # fails if the replay does, even though tee succeeds
         run: |
-          REPLAY_LOG="$PWD/trains.jsonl" swift test --filter testReplayRecording > replay.log 2>&1 || { grep error: replay.log; exit 1; }
+          REPLAY_LOG="$PWD/trains.jsonl" swift test --filter testReplayRecording > replay.log 2>&1 || { grep 'error:' replay.log; exit 1; }
           { echo '```'; sed -n '/^Minutes, about/,/^every 60/p' replay.log; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
