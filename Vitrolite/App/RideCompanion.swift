@@ -91,6 +91,11 @@ final class RideCompanion {
         await tell()
     }
 
+    /// The train may have left since the last look. Called as the app goes off screen, so the Lock Screen does not start on the old step.
+    func leaveNewest() {
+        if ride != nil { Task { await tell() } }
+    }
+
     private func readPermission() async {
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         notificationsAllowed = status == .notDetermined ? nil : status != .denied

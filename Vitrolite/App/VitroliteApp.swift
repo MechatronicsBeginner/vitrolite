@@ -86,6 +86,9 @@ struct RootView: View {
             // Free while the app is on screen: iOS only counts the refreshes a widget asks for by itself.
             if scenePhase == .active { WidgetCenter.shared.reloadAllTimelines(); await model.runFeeds() }
         }
-        .onChange(of: scenePhase) { if scenePhase == .background { model.lineAlerts.schedule() } }
+        .onChange(of: scenePhase) {
+            if scenePhase != .active { model.companion.leaveNewest() }
+            if scenePhase == .background { model.lineAlerts.schedule() }
+        }
     }
 }

@@ -39,7 +39,7 @@
 | Core/StationBoard.swift (183) | everything the widget shows, worked out in advance, and its loader |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
-| App/RideCompanion.swift (133) | the ride-along's polling, notifications and Live Activity |
+| App/RideCompanion.swift (149) | the ride-along's polling, notifications and Live Activity |
 | App/AppModel.swift (476) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
