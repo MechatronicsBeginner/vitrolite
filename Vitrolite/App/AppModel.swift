@@ -112,7 +112,7 @@ final class AppModel {
     // MARK: Live feeds
 
     func runFeeds() async {
-        async let trains: Void = every(seconds: TransitClient.trainInterval) { await self.loadTrains() }
+        async let trains: Void = every(seconds: 20) { await self.loadTrains() }
         async let vehicles: Void = every(seconds: 15) { await self.loadVehicles() }
         async let others: Void = every(seconds: 60) { await self.loadAlerts(); await self.loadBikes() }
         _ = await (trains, vehicles, others)
@@ -135,7 +135,7 @@ final class AppModel {
         }
     }
 
-    /// Only the trains on screen, and never the same ones twice within 20 seconds.
+    /// Only the trains on screen, and never the same ones twice within 15 seconds.
     private func loadTrains() async {
         let shown = switch tab {
         case .map: layers.trains ? network.patterns : []
@@ -143,7 +143,7 @@ final class AppModel {
         default: [Pattern]()
         }
         let start = Date()
-        let due = shown.filter { start.timeIntervalSince(trainsAsked[$0.id] ?? .distantPast) > 20 }
+        let due = shown.filter { start.timeIntervalSince(trainsAsked[$0.id] ?? .distantPast) > 15 }
         guard !due.isEmpty else { return }
         for pattern in due {
             // Back after a break: old positions would be wrong, so show none until new ones arrive.

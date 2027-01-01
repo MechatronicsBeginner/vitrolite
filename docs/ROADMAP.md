@@ -22,13 +22,14 @@ Push, fix whatever Apple's compiler rejects, review the screenshots, install thr
 - Map stays smooth with buses on at city zoom.
 
 1 January 2027: Apple's compiler accepted the app unchanged, and all five tabs opened in the simulator with live data.
-Saved showed "No answer" because the app sent the TTC too many requests; it now sends fewer (see FEEDS.md).
+Some showed "No answer" because the TTC refuses too many requests; the app now asks in batches (see FEEDS.md).
 Left: TestFlight upload, install, the five-station comparison, and map smoothness on the phone.
 
 ## 2. Check the estimator against reality
 Tests only prove it on perfect trains. Log real predictions on a Linux runner for an hour at rush hour, then replay them.
 - Reported: how well a position now predicts the arrival 5 minutes later, per line, before and after tuning.
-- Gain, gate and polling step chosen from that data, with the numbers recorded in this file.
+- Gain, gate and polling step chosen from that data, with the numbers recorded in this file. Batched requests make
+  asking every platform, not every third, affordable now.
 - A trimmed log kept as a test fixture, under 200 KB.
 
 ## 3. Live elevator outages

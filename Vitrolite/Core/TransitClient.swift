@@ -40,6 +40,33 @@ actor ShortCache<Value: Sendable> {
     }
 }
 
+/// Like ShortCache, but asks for many keys in one request. Keys with no answer are left out.
+actor BatchCache<Value: Sendable> {
+    private struct Entry { let made: Date, batch: Task<[String: Value], Error> }
+    private var entries: [String: Entry] = [:]
+    private let life: TimeInterval, size: Int
+    init(life: TimeInterval, size: Int) { self.life = life; self.size = size }
+
+    func values(_ keys: [String], load: @escaping @Sendable ([String]) async throws -> [String: Value]) async -> [String: Result<Value, Error>] {
+        let now = Date()
+        let needed = keys.filter { now.timeIntervalSince(entries[$0]?.made ?? .distantPast) >= life }
+        for start in stride(from: 0, to: needed.count, by: size) {
+            let part = Array(needed[start..<min(start + size, needed.count)])
+            let entry = Entry(made: now, batch: Task { try await load(part) })
+            for key in part { entries[key] = entry }
+        }
+        let asked = keys.compactMap { key in entries[key].map { (key, $0.batch) } }
+        var found: [String: Result<Value, Error>] = [:]
+        for (key, batch) in asked {
+            do { if let value = try await batch.value[key] { found[key] = .success(value) } } catch {
+                found[key] = .failure(error)
+                if entries[key]?.batch == batch { entries[key] = nil } // never remember a failure
+            }
+        }
+        return found
+    }
+}
+
 /// Makes every caller wait out a refusal, so the app backs off instead of asking harder.
 actor Cooldown {
     private var until = Date.distantPast
@@ -59,7 +86,7 @@ final class TransitClient: Sendable {
 
     private let network: TransitNetwork
     private let fetch: Fetch
-    private let platforms = ShortCache<[Int]>(life: 25)
+    private let platforms = BatchCache<[Int]>(life: 15, size: 40)
     private let trips = ShortCache<[String: [Arrival]]>(life: 25)
     private let bikeInfo = ShortCache<Data>(life: 3600)
     private let cooldown: Cooldown
@@ -85,14 +112,13 @@ final class TransitClient: Sendable {
 
     // MARK: Subway and LRT
 
-    /// Minutes to the next trains at one platform.
-    private func next(platform: String, line: TransitLine) async throws -> [Int] {
-        struct Entry: Decodable { let line: String?; let nextTrains: String? }
-        return try await platforms.value(platform) { [self] in
-            let data = try await politely(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/\(platform)")!)
-            let list = try JSONDecoder().decode([Entry].self, from: data)
-            return list.first { $0.line == line.rawValue }?.nextTrains.map(TrainEstimator.parse) ?? []
-        }
+    /// Minutes to the next trains by platform. One request covers up to 40 platforms, and a platform
+    /// the TTC leaves out of its answer is missing here too.
+    private func load(platforms ids: [String]) async throws -> [String: [Int]] {
+        struct Entry: Decodable { let stopCode: String; let nextTrains: String? }
+        let data = try await politely(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/" + ids.joined(separator: "%7C"))!)
+        let rows = try JSONDecoder().decode([Entry].self, from: data)
+        return Dictionary(rows.map { ($0.stopCode, $0.nextTrains.map(TrainEstimator.parse) ?? []) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// One more try after a refusal, once the pause is over.
@@ -117,9 +143,6 @@ final class TransitClient: Sendable {
         return rows
     }
 
-    /// Seconds between train updates. The TTC refuses a phone that asks too often (docs/FEEDS.md).
-    static let trainInterval = 30.0
-
     /// Estimated train positions, by pattern ID, for the directions asked about.
     func trainPositions(on patterns: [Pattern]) async throws -> [String: [Double]] {
         let jobs = patterns.flatMap { p in TrainEstimator.sample(count: p.stations.count).map { (p, $0) } }
@@ -134,25 +157,14 @@ final class TransitClient: Sendable {
 
     private struct Answer: Sendable { let pattern: Pattern, index: Int, next: [Int]?, failure: (any Error)? }
 
-    /// Asks many platforms, eight at a time.
     private func ask(_ jobs: [(Pattern, Int)]) async -> [Answer] {
-        await withTaskGroup(of: Answer.self) { group in
-            var waiting = jobs.makeIterator(), done: [Answer] = []
-            func add(_ job: (Pattern, Int)) {
-                let (pattern, index) = job
-                group.addTask {
-                    do {
-                        let next = try await self.next(platform: pattern.platforms[index], line: pattern.line)
-                        return Answer(pattern: pattern, index: index, next: next, failure: nil)
-                    } catch { return Answer(pattern: pattern, index: index, next: nil, failure: error) }
-                }
+        let found = await platforms.values(jobs.map { $0.platforms[$1] }) { [self] in try await load(platforms: $0) }
+        return jobs.map { pattern, index in
+            switch found[pattern.platforms[index]] {
+            case .success(let next)?: Answer(pattern: pattern, index: index, next: next, failure: nil)
+            case .failure(let error)?: Answer(pattern: pattern, index: index, next: nil, failure: error)
+            case nil: Answer(pattern: pattern, index: index, next: nil, failure: TransitError.noAnswer)
             }
-            for _ in 0..<8 { if let job = waiting.next() { add(job) } }
-            while let answer = await group.next() {
-                done.append(answer)
-                if let job = waiting.next() { add(job) }
-            }
-            return done
         }
     }
 
