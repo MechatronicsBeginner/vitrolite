@@ -28,7 +28,9 @@ jobs:
           done
       - run: python3 Tools/refresh.py | tee report.txt
         shell: bash # stops if the script does, even though tee succeeds
-      - run: swift test # a pull request opened by this job does not start the usual checks
+      - name: Test, because a pull request opened by this job does not start the usual checks
+        run: swift test > test.log 2>&1 || { grep -E "error:|^trips.json" test.log | sort -u | cut -c1-400 | head -40 >> report.txt; tail -3 test.log >> report.txt; exit 1; }
+      - run: grep "^trips.json" test.log >> report.txt
       - name: Show the report on the run's page, where the API can read it too
         if: always()
         run: |
