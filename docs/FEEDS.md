@@ -47,9 +47,14 @@ official feed is no help: it is stuck at 1 December 2026.
   Half the platforms unchanged in both gaps means stopped, under 30% means live, and anything else keeps the last state, as at night.
 - The app reads that from `raw.githubusercontent.com` before it shows a time, and shows the timetable for those lines. With no answer it uses
   the last one, and on a new phone it treats Line 6 as stopped. A line comes back without an app update.
-- It is asked to run three times an hour, but GitHub started no scheduled run in its first four hours on 1 January 2027. Until one runs, the
-  state changes only when somebody starts the workflow by hand or changes its files. `timetable.yml` depends on the same scheduler.
-- It is not instant either: GitHub keeps files for five minutes. Moving times are also no proof that they are right.
+- It is asked to run three times an hour, but GitHub started no scheduled run in its first six and a half hours on 1 January 2027. Until one runs,
+  that file changes only when somebody starts the workflow by hand or changes its files. `timetable.yml` depends on the same scheduler.
+- So the phone checks too (`FreezeWatch`), on the answers it gets anyway, and what it saw wins over the file. Half of a line's platforms
+  unchanged for 100 seconds means stopped, for up to six hours. 70% changed means live, for ten minutes. It needs four platforms with a
+  train soon, so the map or the Arrivals tab has to be open, and for Line 4 the Arrivals tab. Short visits add up.
+  Tried on all platforms recorded every 20 seconds for 5 minutes at 6 p.m. on 1 January: Line 6 was called stopped after 2 minutes, no other line was.
+  The first two minutes of a new freeze can still look live on a phone that has not seen it, until the GitHub job runs again.
+- The file is not instant either: GitHub keeps files for five minutes. Moving times are also no proof that they are right.
 - If the job fails, the last state stays. GitHub emails the owner about failures, and when it turns off schedules in a repo idle for 60 days.
 
 `LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.
