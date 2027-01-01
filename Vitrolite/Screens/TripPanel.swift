@@ -19,7 +19,7 @@ struct TripPanel: View {
                     details
                     ScrollView { details }.scrollIndicatorsFlash(onAppear: true) // the cut can fall between two steps
                 }
-                .frame(maxWidth: nil, maxHeight: textSize.isAccessibilitySize ? 250 : 380)
+                .frame(maxWidth: nil, maxHeight: textSize.isAccessibilitySize ? 250 : 400)
             }
         }
         .padding(16)
@@ -70,6 +70,7 @@ struct TripPanel: View {
             if let note { Text(note).font(.footnote).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true) // or a long step is cut short to make the rest fit
     }
 
     private var alerts: [ServiceAlert] { trip.alerts(in: model.allAlerts, now: Date()) }

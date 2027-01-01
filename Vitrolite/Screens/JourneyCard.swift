@@ -3,14 +3,14 @@ import SwiftUI
 /// Where a time comes from, as an icon and a word. Colour only repeats it: green is also Line 2, and red is also the app's buttons.
 struct SourceLabel: View {
     let source: Journey.Source
-    /// Such as "8:48 AM", in front of the word.
+    /// Such as "8:48 AM", after the word.
     var time = ""
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
-            if !time.isEmpty { Text(time).foregroundStyle(Color.primary).monospacedDigit() }
             Text(word).fontWeight(source == .live ? .semibold : nil).foregroundStyle(tint)
+            if !time.isEmpty { Text(time).foregroundStyle(Color.primary).monospacedDigit() }
         }
         .font(.subheadline)
     }

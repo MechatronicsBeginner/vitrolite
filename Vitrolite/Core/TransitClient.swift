@@ -235,6 +235,8 @@ final class TransitClient: Sendable {
         }
     }
 
+    func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try await Self.alerts(now: now, fetch: fetch) }
+
     /// Every alert, with the ones that have not begun.
     func allAlerts() async throws -> [ServiceAlert] { try GTFSRealtime.allAlerts(try await fetch(Self.feedAddress("alerts/all"))) }
 
@@ -250,9 +252,10 @@ final class TransitClient: Sendable {
         return (stopNumbers, try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) })
     }
 
-    /// Every bus and streetcar with the stops ahead of it. Nil if that is not known now.
-    func surfaceTrips() async -> [SurfaceTrip]? {
-        guard let (_, times) = try? await surfaceTimes(), times.ids != nil else { return nil }
+    /// Every bus and streetcar on its way, with the stops ahead of it as pole numbers.
+    func surfaceTrips() async throws -> [SurfaceTrip] {
+        let times = try await surfaceTimes().1
+        guard times.ids != nil else { throw TransitError.stopNumbersUnclear }
         return times.trips
     }
 
@@ -264,6 +267,13 @@ final class TransitClient: Sendable {
         for answer in await ask(jobs) { if let next = answer.next { trains[answer.pattern.platforms[answer.index]] = next } }
         let buses = try? await surface.1
         return (buses?.ids == nil ? nil : buses?.trips, trains.isEmpty && !jobs.isEmpty ? nil : trains)
+    }
+
+    /// For a trip that leaves now: what is coming near its start.
+    func liveTimes(around start: TripEnd) async -> LiveTimes {
+        guard let here = start.coordinate else { return LiveTimes() }
+        let live = await liveTimes(near: network.stations.filter { $0.value.distance(to: here) <= JourneyPlanner.reach }.map(\.key))
+        return LiveTimes(trips: live.trips ?? [], trains: live.trains ?? [:], silent: live.trips == nil || live.trains == nil)
     }
 
     /// What the TTC predicts for a trip someone is making. Platforms that did not answer, or whose line stopped changing, are left out.

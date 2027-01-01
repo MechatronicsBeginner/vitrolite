@@ -13,6 +13,8 @@ on:
       live: { description: "Check the IDs in the live feeds", type: boolean, default: false }
       testflight: { description: "Send to TestFlight (main only)", type: boolean, default: false }
 permissions: { contents: read }
+# The machine opens Xcode 27.1 unless told otherwise, and that cannot build what the new Siri calls.
+env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
@@ -42,6 +44,16 @@ jobs:
         run: >-
           cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f surface.json && test -f timetable.json && test -f trips.json &&
           cd PlugIns/VitroliteWidget.appex && test -f network.json && test -f timetable.json && test -f PrivacyInfo.xcprivacy && test -d Metadata.appintents
+      - name: Check Siri will find the actions
+        run: |
+          cd build/Build/Products/Release-iphoneos/Vitrolite.app/Metadata.appintents
+          python3 - <<'CHECK'
+          import json
+          found = json.load(open("extract.actionsdata"))
+          for name in ["NextArrivalsIntent", "ServiceAlertsIntent", "PlanTripIntent", "StartTripIntent"]:
+              assert any("ToolIntent" in p for p in found["actions"][name]["systemProtocols"]), name + " is missing from the new Siri"
+          assert len(found["autoShortcuts"]) == 4, "a ready-made phrase is missing"
+          CHECK
       - name: Check iOS will allow background checks
         run: |
           PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
@@ -131,6 +143,15 @@ jobs:
           done
           xcrun simctl ui "$PHONE" content_size large
           for case in scheduled closed expired loading; do photo "widgets-$case" 20 -widgets YES -widgetCase $case; done
+          # What Siri would answer, with live data, and how long each answer took.
+          for look in light dark large; do
+            [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
+            [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large || xcrun simctl ui "$PHONE" content_size large
+            photo "$look-answers" 40 -answers YES
+          done
+          xcrun simctl ui "$PHONE" appearance light; xcrun simctl ui "$PHONE" content_size large
+          ANSWERS="$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/answers.txt"
+          [ -f "$ANSWERS" ] && while read -r line; do echo "::notice::$line"; done < "$ANSWERS"
           # Made-up, with a reminder 20 seconds away: what iOS does with a ride-along's reminders and Live Activity.
           photo try-ride 45 -widgets YES -widgetCase ride -tryRide YES
           # After everything above, because the app opens on a trip under way. Waiting, on board, near the end, and the Lock Screen.

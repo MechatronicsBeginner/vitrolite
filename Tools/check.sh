@@ -32,11 +32,11 @@ fi
 
 cd "$ROOT"
 OUT=/tmp/vitrolite-check; mkdir -p $OUT/mod; rm -rf $OUT/src; mkdir -p $OUT/src
-for m in CoreLocation UIKit MapKit SwiftUI AppIntents ActivityKit WidgetKit UserNotifications BackgroundTasks; do
+for m in CoreLocation CoreSpotlight UIKit MapKit SwiftUI AppIntents ActivityKit WidgetKit UserNotifications BackgroundTasks; do
   f=Tools/AppleStubs/$m.swift
   [ $OUT/mod/$m.swiftmodule -nt $f ] || swiftc -emit-module -parse-as-library -swift-version 5 -module-name $m $f -I $OUT/mod -o $OUT/mod/$m.swiftmodule
 done
-cp -r Vitrolite/{App,Map,Screens,Core,Widget} VitroliteWidget $OUT/src/
+cp -r Vitrolite/{App,Map,Screens,Core,Widget,Intents} VitroliteWidget $OUT/src/
 sed -i 's/@objc dynamic //; s/@objc //; s/#selector(\([a-z]*\))/Selector("\1")/' $OUT/src/Map/*.swift
 # The widget is built from its own folder, Core, and the files project.pbxproj shares with it.
 typecheck() { # log file, sources
@@ -44,7 +44,7 @@ typecheck() { # log file, sources
   swiftc -typecheck -parse-as-library -swift-version 5 -I $OUT/mod "$@" 2>"$log" && return
   { grep -E "^/.*error:" "$log" || tail -5 "$log"; } | sed "s#$OUT/src/#Vitrolite/#; s#Vitrolite/VitroliteWidget#VitroliteWidget#" | sort -u | head -25; return 1
 }
-typecheck $OUT/types.log $OUT/src/{App,Map,Screens,Core,Widget}/*.swift & APP=$!
+typecheck $OUT/types.log $OUT/src/{App,Map,Screens,Core,Widget,Intents}/*.swift & APP=$!
 typecheck $OUT/widget.log $OUT/src/VitroliteWidget/*.swift $OUT/src/Core/*.swift $OUT/src/App/Palette.swift $OUT/src/Widget/{BoardView,RideView}.swift & WIDGET=$!
 OK=1; wait $APP || OK=0; wait $WIDGET || OK=0
 if [ $OK = 1 ]; then echo "types: ok"; else echo "types: FAILED"; exit 1; fi
