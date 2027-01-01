@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// The chosen lines' alerts at the top of the Saved tab.
+/// The chosen lines' and routes' alerts at the top of the Saved tab.
 struct ChosenLineAlerts: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let alerts = model.chosenLineAlerts
-        Section("Your Lines") {
-            ForEach(alerts) { AlertCard(alert: $0) }
+        Section("Your Routes") {
+            ForEach(alerts) { AlertCard(alert: $0, words: $0.notification(on: model.network, for: model.lineAlerts.watch)) }
             if model.problems[.alerts] != nil {
                 Text("Could not get alerts\(model.alertsChecked.map { " since \(Clock.text($0))" } ?? "").").foregroundStyle(.secondary)
-            } else if model.lineAlerts.watch.lines.isEmpty {
-                Text("No lines are chosen yet.").foregroundStyle(.secondary)
+            } else if model.lineAlerts.watch.isEmpty {
+                Text("No routes are chosen yet.").foregroundStyle(.secondary)
             } else if let checked = model.alertsChecked {
                 if alerts.isEmpty {
-                    Text("No alerts on \(ServiceAlert.names(of: model.lineAlerts.watch.lines.sorted { $0.rawValue < $1.rawValue })) at \(Clock.text(checked)).").foregroundStyle(.secondary)
+                    Text("No alerts on \(model.lineAlerts.watch.chosenText) at \(Clock.text(checked)).").foregroundStyle(.secondary)
                 }
             } else {
                 Text("Checking…").foregroundStyle(.secondary)
@@ -28,18 +28,21 @@ struct AlertSettingsScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     /// "-lowerHalf YES" leaves out the lines, so a screenshot reaches the end.
     private let lowerHalf = UserDefaults.standard.bool(forKey: "lowerHalf")
+    /// "-pickRoutes YES" opens the list of routes, for screenshots.
+    @State private var pickingRoutes = UserDefaults.standard.bool(forKey: "pickRoutes")
 
     var body: some View {
         @Bindable var alerts = model.lineAlerts
         List {
             Section {
-                Toggle("Alerts for Your Lines", isOn: Binding(get: { alerts.watch.isOn }, set: { on in Task { await alerts.turnOn(on) } }))
+                Toggle("Alerts for Your Routes", isOn: Binding(get: { alerts.watch.isOn }, set: { on in Task { await alerts.turnOn(on) } }))
             } footer: {
                 Text("Alerts are not guaranteed. iOS decides when the app may check in the background, so an alert can come late or not at all. Opening the app always checks.")
             }
             if alerts.watch.isOn {
                 blocked
                 if !lowerHalf { lines($alerts.watch) }
+                surface($alerts.watch.routes)
                 Section {
                     NavigationLink { DaysScreen() } label: { LabeledContent("Days") { Text(alerts.watch.daysText) } }
                     DatePicker("From", selection: $alerts.watch.start.clock, displayedComponents: .hourAndMinute)
@@ -53,8 +56,9 @@ struct AlertSettingsScreen: View {
                 history
             }
         }
-        .navigationTitle("Alerts for Your Lines")
+        .navigationTitle("Alerts for Your Routes")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $pickingRoutes) { RoutePicker() }
         // Someone may come back from the Settings app with a different answer.
         .task(id: scenePhase) { await alerts.readPermissions() }
     }
@@ -71,9 +75,18 @@ struct AlertSettingsScreen: View {
             }
             Toggle("Elevator Outages", isOn: watch.elevators)
         } header: {
-            Text("Lines")
+            Text("Subway and LRT")
         } footer: {
             Text("Elevator outages are for stations on these lines.")
+        }
+    }
+
+    private func surface(_ routes: Binding<Set<String>>) -> some View {
+        let chosen = RouteChoice.sorted(routes.wrappedValue)
+        return Section("Streetcars and Buses") {
+            ForEach(chosen, id: \.self) { RouteRow(route: $0) }
+                .onDelete { for index in $0 { routes.wrappedValue.remove(chosen[index]) } }
+            Button("Choose Streetcars and Buses", systemImage: "plus") { pickingRoutes = true }
         }
     }
 
@@ -105,6 +118,59 @@ struct AlertSettingsScreen: View {
             Text("Checks in the Background")
         } footer: {
             Text("The app asks for a check every 15 minutes during your hours. iOS allows more of them for apps you open often. Low Power Mode stops them. So does swiping the app away in the app switcher, until you open it again.")
+        }
+    }
+}
+
+private struct RouteRow: View {
+    @Environment(AppModel.self) private var model
+    let route: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(route).font(.title3.weight(.bold)).frame(minWidth: 46, alignment: .leading)
+            // A route can leave the timetable while it is chosen. Then its number has to do.
+            Text(model.routeNames[route] ?? "")
+        }
+        .foregroundStyle(Color.primary)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct RoutePicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    var body: some View {
+        @Bindable var alerts = model.lineAlerts
+        let found = RouteChoice.surface(search, names: model.routeNames).map(\.route)
+        NavigationStack {
+            List {
+                if !found.isEmpty {
+                    Section {
+                        ForEach(found, id: \.self) { route in
+                            let isChosen = alerts.watch.routes.contains(route)
+                            Button { alerts.watch.routes[route].toggle() } label: {
+                                HStack {
+                                    RouteRow(route: route)
+                                    Spacer()
+                                    if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true) }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityAddTraits(isChosen ? .isSelected : [])
+                        }
+                    } header: {
+                        Text("Express and night buses have their own numbers. Search for a street to find them all.").textCase(nil)
+                    }
+                }
+            }
+            .overlay { if found.isEmpty { ContentUnavailableView.search(text: search) } }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Route number or street")
+            .navigationTitle("Streetcars and Buses")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
 }

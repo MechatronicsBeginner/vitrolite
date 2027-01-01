@@ -71,6 +71,7 @@ public struct Glass { public static let regular = Self(); public func interactiv
 public struct NavigationStack<C: View>: Prim { public init(@ViewBuilder root: () -> C) {} }
 public struct TabView<S: Hashable, C: View>: Prim { public init(selection: Binding<S>?, @ViewBuilder content: () -> C) {} }
 public struct ForEach<D: RandomAccessCollection, ID: Hashable, C: View>: Prim { public init(_ d: D, id: KeyPath<D.Element, ID>, @ViewBuilder content: @escaping (D.Element) -> C) {}; public init(_ d: D, @ViewBuilder content: @escaping (D.Element) -> C) where D.Element: Identifiable, ID == D.Element.ID {} }
+extension ForEach { public func onDelete(perform action: ((IndexSet) -> Void)?) -> some View { self } }
 public struct List<C: View>: Prim { public init(@ViewBuilder content: () -> C) {}
   public init<D: RandomAccessCollection, ID: Hashable, R: View>(_ d: D, id: KeyPath<D.Element, ID>, @ViewBuilder rowContent: @escaping (D.Element) -> R) where C == ForEach<D, ID, R> {}
   public init<D: RandomAccessCollection, R: View>(_ d: D, @ViewBuilder rowContent: @escaping (D.Element) -> R) where D.Element: Identifiable, C == ForEach<D, D.Element.ID, R> {} }

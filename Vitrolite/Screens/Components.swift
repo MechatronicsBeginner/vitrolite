@@ -312,12 +312,14 @@ struct TileSign: View {
 
 struct AlertCard: View {
     let alert: ServiceAlert
+    /// Instead of the alert's own, where it should say which of someone's routes it is about.
+    var words: (title: String, body: String)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Label(alert.heading, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
+            Label(words?.title ?? alert.heading, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
                 .font(.subheadline.weight(.bold)).foregroundStyle(Color.accentColor)
-            Text(alert.title).font(.subheadline)
+            Text(words?.body ?? alert.title).font(.subheadline)
         }
         .accessibilityElement(children: .combine)
     }

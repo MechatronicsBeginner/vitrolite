@@ -60,8 +60,7 @@ extension Journey {
 
     /// The alerts that touch this trip, the worst first. Elevators are left out: a step-free plan deals with those itself.
     func alerts(in all: [ServiceAlert], now: Date) -> [ServiceAlert] {
-        let routes = Set(rides.map(\.route)), worst = ["No service", "Reduced service", "Delays", "Detour", "Stop moved"]
-        func rank(_ alert: ServiceAlert) -> Int { worst.firstIndex(of: alert.effect) ?? worst.count }
+        let routes = Set(rides.map(\.route))
         return all.filter { alert in
             guard alert.effect != "Accessibility", alert.effect != ServiceAlert.noEffect, !routes.isDisjoint(with: alert.routes) else { return false }
             guard !alert.periods.isEmpty else { return leaves < now + 2 * 3600 }
@@ -70,8 +69,7 @@ extension Journey {
                 // Without an end, one from the last day is most likely a delay that is over long before a trip later on.
                 return period.end != nil || leaves < now + 2 * 3600 || period.start < now - 24 * 3600 || period.start > now
             }
-        }
-        .enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        }.worstFirst
     }
 }
 

@@ -29,7 +29,7 @@
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
 | Core/TransitClient.swift (317) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
-| Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
+| Core/AlertWatch.swift (129) | alerts for chosen lines and routes: which, when, never twice, and the words of a notification |
 | Core/RideAlong.swift (349) | a trip under way: stage, following the vehicle, reminders, and what the Lock Screen shows |
 | Core/LineCheck.swift (89) | lines whose live times stopped changing: the `live-lines` branch, overruled by what the phone saw |
 | Core/FreezeWatch.swift (58) | how the phone itself sees a line stop or move again |

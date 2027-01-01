@@ -338,7 +338,7 @@ final class AppModel {
         }
     }
 
-    /// Alerts on the lines someone chose, at any hour: the hours are only for notifications.
+    /// Alerts on the lines and routes someone chose, at any hour: the hours are only for notifications.
     var chosenLineAlerts: [ServiceAlert] { lineAlerts.watch.isOn ? lineAlerts.watch.matching(alerts, on: network) : [] }
     var unseenLineAlerts: [ServiceAlert] { lineAlerts.memory.unseen(in: chosenLineAlerts) }
 

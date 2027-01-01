@@ -4,6 +4,8 @@ import Foundation
 struct AlertWatch: Codable, Hashable, Sendable {
     var isOn = false
     var lines: Set<TransitLine> = []
+    /// Streetcar and bus routes by number, as the alerts feed names them: "501", "54".
+    var routes: Set<String> = []
     var elevators = false
     /// 1 is Sunday, as in Calendar.
     var days: Set<Int> = [2, 3, 4, 5, 6]
@@ -17,6 +19,15 @@ struct AlertWatch: Codable, Hashable, Sendable {
     }()
     /// iOS decides the real moment. This is only the soonest it may be.
     static let pause: TimeInterval = 15 * 60
+
+    /// Nothing is chosen, so there is nothing to check.
+    var isEmpty: Bool { lines.isEmpty && routes.isEmpty }
+
+    /// After "No alerts on". A long list would say less than its length.
+    var chosenText: String {
+        let count = lines.count + routes.count
+        return count > 6 ? "your \(count) routes" : ServiceAlert.names(of: lines.sorted { $0.rawValue < $1.rawValue }, and: routes)
+    }
 
     var endsNextDay: Bool { end <= start }
 
@@ -33,7 +44,7 @@ struct AlertWatch: Codable, Hashable, Sendable {
 
     /// Every watched stretch of time from yesterday, whose night may still be going on, to a week ahead.
     private func periods(around now: Date) -> [DateInterval] {
-        guard isOn, !lines.isEmpty else { return [] }
+        guard isOn, !isEmpty else { return [] }
         let calendar = Self.calendar, today = calendar.startOfDay(for: now)
         return (-1...7).compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: offset, to: today), days.contains(calendar.component(.weekday, from: day)),
@@ -54,12 +65,22 @@ struct AlertWatch: Codable, Hashable, Sendable {
         return periods(around: now).first { $0.end > soonest }.map { max($0.start, soonest) }
     }
 
-    /// The alerts on these lines. Elevator alerts name no line, so their station decides. Escalators are left out.
+    /// The alerts on these lines and routes, the worst first. Surveys and news are left out. Elevator alerts name no line, so their station decides. Escalators are left out.
     func matching(_ alerts: [ServiceAlert], on network: TransitNetwork) -> [ServiceAlert] {
         alerts.filter { alert in
             if alert.effect == "Accessibility" { return elevators && alert.isElevatorOutage && !lines.isDisjoint(with: network.lines(for: alert)) }
-            return lines.contains(where: alert.affects)
-        }
+            return alert.effect != ServiceAlert.noEffect && (lines.contains(where: alert.affects) || !routes.isDisjoint(with: alert.routes))
+        }.worstFirst
+    }
+}
+
+extension AlertWatch {
+    /// Settings saved before routes could be chosen have none. Without this, an update would throw all of them away.
+    init(from decoder: Decoder) throws {
+        let saved = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(isOn: try saved.decode(Bool.self, forKey: .isOn), lines: try saved.decode(Set<TransitLine>.self, forKey: .lines),
+                  routes: try saved.decodeIfPresent(Set<String>.self, forKey: .routes) ?? [], elevators: try saved.decode(Bool.self, forKey: .elevators),
+                  days: try saved.decode(Set<Int>.self, forKey: .days), start: try saved.decode(Int.self, forKey: .start), end: try saved.decode(Int.self, forKey: .end))
     }
 }
 
@@ -104,8 +125,9 @@ struct AlertCheck: Codable, Hashable, Sendable {
 }
 
 extension ServiceAlert {
-    /// The words of a notification: a short title, and the TTC's own sentence without the part the title already says.
-    func notification(on network: TransitNetwork) -> (title: String, body: String) {
+    /// The words of a notification: a short title with the chosen lines and routes it touches, because the TTC's own
+    /// sentence does not always name them, and that sentence without the part the title already says.
+    func notification(on network: TransitNetwork, for watch: AlertWatch) -> (title: String, body: String) {
         let heading = heading.capitalized
         var body = title
         func drop(_ start: String) { if body.hasPrefix(start) { body = String(body.dropFirst(start.count)) } }
@@ -114,9 +136,22 @@ extension ServiceAlert {
             if stations.count == 1 { drop(stations[0] + ": ") }
             return (stations.isEmpty ? heading : stations.joined(separator: ", ") + ": " + heading, body)
         }
-        let lines = TransitLine.allCases.filter(affects)
+        let lines = TransitLine.allCases.filter { watch.lines.contains($0) && affects($0) }
         if lines.count == 1 { drop("Line \(lines[0].rawValue) \(lines[0].name): ") }
-        return (Self.names(of: lines) + ": " + heading, body)
+        // "– Temporary route change due to…", as the TTC writes some.
+        body = String(body.drop { "–- ".contains($0) })
+        return (Self.names(of: lines, and: watch.routes.intersection(routes)) + ": " + heading, body)
+    }
+
+    /// Such as "Lines 1 and 2, Streetcar 501, Buses 54 and 88".
+    static func names(of lines: [TransitLine], and routes: Set<String>) -> String {
+        let sorted = RouteChoice.sorted(routes), streetcars = sorted.filter(Route.isStreetcar), buses = sorted.filter { !Route.isStreetcar($0) }
+        func group(_ one: String, _ many: String, _ numbers: [String]) -> String? {
+            guard let last = numbers.last else { return nil }
+            return numbers.count == 1 ? "\(one) \(last)" : "\(many) \(numbers.dropLast().joined(separator: ", ")) and \(last)"
+        }
+        return [lines.isEmpty ? nil : names(of: lines), group("Streetcar", "Streetcars", streetcars), group("Bus", "Buses", buses)]
+            .compactMap { $0 }.joined(separator: ", ")
     }
 
     /// Such as "Line 1", "Lines 1 and 2" or "Lines 1, 2 and 4".

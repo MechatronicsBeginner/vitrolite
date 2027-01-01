@@ -67,6 +67,64 @@ final class LineAlertTests: XCTestCase {
         XCTAssertEqual(watch.matching(all, on: network), [delay])
     }
 
+    // As the TTC sent them on 1 January 2027, except for the last two.
+    private let diversion = ServiceAlert(id: "100", routes: ["88"], effect: "Changed service", title: "88 South Leaside – Route change, due to Ontario Line construction", detail: "")
+    private let bay = ServiceAlert(id: "101", routes: ["154", "54", "954"], effect: "Changed service",
+        title: "– Temporary route change due to Lawrence East Station Bus Bay – Rehabilitation", detail: "")
+    private let queen = ServiceAlert(id: "102", routes: ["1", "501"], effect: "No service", title: "No service near Queen", detail: "")
+    private let survey = ServiceAlert(id: "103", routes: ["5", "54"], effect: ServiceAlert.noEffect, title: "Tell us about your experience", detail: "")
+
+    func testChosenRoutesMatch() {
+        let all = [diversion, bay, survey, queen, delay, elevator]
+        var watch = AlertWatch(isOn: true, routes: ["54"], elevators: true, days: Set(1...7), start: 0, end: 0)
+        XCTAssertTrue(watch.covers(at("2027-01-04T12:00")), "a bus route alone is enough to check for")
+        XCTAssertNotNil(watch.nextCheck(after: at("2027-01-04T12:00")))
+        XCTAssertEqual(watch.matching(all, on: network), [bay], "no survey, and no elevator without a line")
+        XCTAssertEqual(AlertWatch(isOn: true, routes: ["8", "15"]).matching(all, on: network), [], "88 is not 8, and 154 is not 15")
+        watch.routes = ["54", "88", "501"]
+        XCTAssertEqual(watch.matching(all, on: network), [queen, diversion, bay], "the worst first")
+        watch.lines = [.five]
+        XCTAssertFalse(watch.matching(all, on: network).contains(survey))
+    }
+
+    func testNotificationNamesTheChosenRoutes() {
+        func words(_ alert: ServiceAlert, _ lines: Set<TransitLine>, _ routes: Set<String>) -> [String] {
+            let said = alert.notification(on: network, for: AlertWatch(isOn: true, lines: lines, routes: routes))
+            return [said.title, said.body]
+        }
+        XCTAssertEqual(words(bay, [], ["54", "88"]), ["Bus 54: Changed Service", "Temporary route change due to Lawrence East Station Bus Bay – Rehabilitation"])
+        XCTAssertEqual(words(bay, [], ["954", "54"])[0], "Buses 54 and 954: Changed Service")
+        XCTAssertEqual(words(queen, [], ["501"])[0], "Streetcar 501: No Service")
+        XCTAssertEqual(words(queen, [.one, .two], ["501"])[0], "Line 1, Streetcar 501: No Service")
+        XCTAssertEqual(words(diversion, [], ["88"])[1], diversion.title)
+    }
+
+    func testChosenRoutesInWords() {
+        XCTAssertEqual(AlertWatch(lines: [.two, .one], routes: ["54", "501", "7", "504"]).chosenText, "Lines 1 and 2, Streetcars 501 and 504, Buses 7 and 54")
+        XCTAssertEqual(AlertWatch(routes: ["7"]).chosenText, "Bus 7")
+        XCTAssertEqual(AlertWatch(lines: [.one], routes: ["7", "8", "9", "54", "88", "95"]).chosenText, "your 7 routes")
+    }
+
+    func testSettingsFromBeforeRoutesSurvive() throws {
+        let old = #"{"isOn":true,"lines":["1","2"],"elevators":true,"days":[1,7],"start":60,"end":90}"#
+        var watch = try JSONDecoder().decode(AlertWatch.self, from: Data(old.utf8))
+        XCTAssertEqual(watch, AlertWatch(isOn: true, lines: [.one, .two], elevators: true, days: [1, 7], start: 60, end: 90))
+        watch.routes = ["54"]
+        XCTAssertEqual(try JSONDecoder().decode(AlertWatch.self, from: JSONEncoder().encode(watch)), watch)
+    }
+
+    func testRoutesToPickFrom() {
+        let names = ["1": "LINE 1 SHUTTLE BUS", "2": "LINE 2 SHUTTLE BUS", "805": "Line 5 Shuttle", "7": "Bathurst", "54": "Lawrence East", "354": "Lawrence East",
+                     "954": "Lawrence East Express", "501": "Queen", "160": "Bathurst North"]
+        func find(_ text: String) -> [String] { RouteChoice.surface(text, names: names).map(\.route) }
+        XCTAssertEqual(find(""), ["501", "7", "54", "160", "354", "954"], "streetcars first, no subway and no shuttles")
+        XCTAssertEqual(find("54"), ["54", "354", "954"])
+        XCTAssertEqual(find("lawrence express"), ["954"])
+        XCTAssertEqual(find("the 501 streetcar"), ["501"])
+        XCTAssertEqual(find("Bathurst bus"), ["7", "160"])
+        XCTAssertEqual(find("nowhere"), [])
+    }
+
     func testNobodyHearsTwice() {
         var memory = AlertMemory()
         let now = at("2027-01-04T08:00")
@@ -95,7 +153,7 @@ final class LineAlertTests: XCTestCase {
     }
 
     func testNotificationWords() {
-        let words = [closure, elevator, delay].map { $0.notification(on: network) }
+        let words = [closure, elevator, delay].map { $0.notification(on: network, for: AlertWatch(lines: [.one, .two, .four])) }
         XCTAssertEqual(words.map(\.title), ["Line 1: No Service", "Cedarvale: Elevator Outage", "Lines 2 and 4: Delays"])
         XCTAssertTrue(words[0].body.hasPrefix("No service between Pioneer Village"))
         XCTAssertTrue(words[1].body.hasPrefix("Elevator ELV02-B out"))

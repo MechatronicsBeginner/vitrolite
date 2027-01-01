@@ -34,7 +34,7 @@ struct SavedScreen: View {
                     LabeledContent { Text("\(model.alerts.filter { $0.isRail || $0.isElevatorOutage }.count)") } label: { Label("Service Alerts", systemImage: "exclamationmark.triangle") }
                 }
                 NavigationLink { AlertSettingsScreen() } label: {
-                    LabeledContent { Text(model.lineAlerts.watch.isOn ? "On" : "Off") } label: { Label("Alerts for Your Lines", systemImage: "bell") }
+                    LabeledContent { Text(model.lineAlerts.watch.isOn ? "On" : "Off") } label: { Label("Alerts for Your Routes", systemImage: "bell") }
                 }
             }
         }

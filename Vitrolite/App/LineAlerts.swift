@@ -4,7 +4,7 @@ import Observation
 import UIKit
 import UserNotifications
 
-/// Checks the chosen lines in the background and sends notifications. One for the whole app, because iOS can start the
+/// Checks the chosen lines and routes in the background and sends notifications. One for the whole app, because iOS can start the
 /// app for a check without opening a screen.
 @MainActor
 @Observable
@@ -110,7 +110,7 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
     private func notify(_ alerts: [ServiceAlert], on network: TransitNetwork) async {
         for (index, alert) in alerts.enumerated() {
             let content = UNMutableNotificationContent()
-            (content.title, content.body) = alert.notification(on: network)
+            (content.title, content.body) = alert.notification(on: network, for: watch)
             content.categoryIdentifier = Self.category
             if index == 0 { content.sound = .default } // one sound, however many there are
             // The same identifier replaces an earlier notification about this alert.
@@ -153,13 +153,14 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
     }
 
     #if DEBUG
-    /// "-tryAlerts YES" makes one real check of every line at once, and writes down the notifications iOS then holds. The
+    /// "-tryAlerts YES" makes one real check of every line, and every route with an alert, at once, and writes down the notifications iOS then holds. The
     /// automatic build reads them. Quiet notifications need no permission, which a simulator without a person cannot give.
     func tryOut() async {
         let center = UNUserNotificationCenter.current()
         _ = try? await center.requestAuthorization(options: [.alert, .sound, .provisional])
         memory = AlertMemory()
-        watch = AlertWatch(isOn: true, lines: Set(TransitLine.allCases), elevators: true, days: Set(1...7), start: 0, end: 0)
+        let routes = Set(((try? await TransitClient.alerts()) ?? []).flatMap(\.routes)).filter { TransitLine(rawValue: $0) == nil }
+        watch = AlertWatch(isOn: true, lines: Set(TransitLine.allCases), routes: routes, elevators: true, days: Set(1...7), start: 0, end: 0)
         await check()
         let sent = memory.entries.count
         try? await Task.sleep(for: .seconds(2))
