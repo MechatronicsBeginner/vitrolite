@@ -12,8 +12,9 @@ The app reaches the phone through Apple's TestFlight. Setup happens once, all of
    Apple Account with two-factor authentication.
 2. **Register the app.** At developer.apple.com, Identifiers, add the App ID `io.github.mechatronicsbeginner.vitrolite`.
    In App Store Connect, Apps, add a new iOS app with that ID. Its name there must be unique on the App Store.
-3. **Make a key.** App Store Connect, Users and Access, Integrations: a team key with the Admin role. Lower roles have
-   been refused when signing this way. The `.p8` file downloads once. Anyone holding it controls the account.
+3. **Make a key.** In App Store Connect, Users and Access, Integrations, click Request Access. Apple reviews the request,
+   so do this early. Once approved, generate a team key with the Admin role; lower roles have been refused when signing
+   this way. The `.p8` file downloads once. Anyone holding it controls the account.
 4. **Store it.** In this repo's Settings, Environments, make `testflight`, limit it to the `main` branch, and add the
    secrets `ASC_KEY_P8` (the file's whole text), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`. Never commit them.
 5. **Add yourself** as an internal tester in the app's TestFlight tab, and install TestFlight on the iPhone.
