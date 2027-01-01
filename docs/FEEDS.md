@@ -11,6 +11,7 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 | Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
 | Bikes | `tor.publicbikesystem.net/ube/gbfs/v1/en/station_information` and `/station_status` | JSON |
 | Timetable | `open.toronto.ca/dataset/merged-gtfs-ttc-routes-and-schedules` | about 60 MB zip |
+| Timetable, for the app | `raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/timetable.json` | made from that zip; 81 KB |
 
 **Rail arrivals** return `[{"line":"1","direction":"1","nextTrains":"4, 8, 12","directionText":"Northbound to Finch","stopCode":"13859"}]`.
 `nextTrains` is text. Platform numbers are in `network.json`, per pattern.
@@ -71,6 +72,13 @@ zip. The direction is the first word of the trip's sign, because many trips turn
 published timetables; the City posts the next one days before it starts, so the running one is kept until it ends.
 `patterns[id].runs` are seconds from the start of a trip to each boarding station, `null` where it does not stop.
 `patterns[id].trips[service]` is flat: trip start in seconds, run number, next trip. Starts can pass 24:00. Holidays are in `services[].add` and `drop`.
+
+**Timetable updates**: `timetable.yml` runs every morning and puts a tested, changed file on the `timetable-data` branch. The app
+fetches it from `raw.githubusercontent.com` and checks every trip (`TimetableUpdate.swift`) before saving it. A failed or bad
+download changes nothing. The dates inside decide which timetable is used, so a new one waits for its first day.
+- If the repo goes private, updates stop: the app uses what it has until that ends, then says it has no times. If it is renamed,
+  GitHub answered at the old address of another renamed repo on 1 January 2027, but change the address in `TransitClient` too.
+- If a line gains or loses a station, rebuild `network.json` first. Copies of the app with the old map refuse the new file.
 
 **Licence**: the City's Open Government Licence – Toronto asks for the sentence "Contains information licensed under the Open
 Government Licence – Toronto.", a link to the licence where possible, and no suggestion of official status. Settings > About has both.

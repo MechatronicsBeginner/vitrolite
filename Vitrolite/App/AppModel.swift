@@ -46,8 +46,11 @@ final class AppModel {
     let network: TransitNetwork
     let stops: [Stop]
     let routeNames: [String: String]
-    let timetable: Timetable?
     let night: NightNetwork?
+    /// For when nothing live answers. Replaced when a newer one is downloaded.
+    private(set) var timetable: Timetable?
+    private let timetables: TimetableStore
+    private var timetableTried: Date?
     let client: TransitClient
     let planner: TripPlanner
 
@@ -93,12 +96,13 @@ final class AppModel {
     private let pretendNow: Date?
     #endif
 
-    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?, night: NightNetwork?) {
+    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?, timetables: TimetableStore, night: NightNetwork?) {
         self.network = network
         self.stops = stops
         self.routeNames = routeNames
         self.timetable = timetable
         self.night = night
+        self.timetables = timetables
         #if DEBUG
         // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
         // "-closedAt 2027-01-05T03:00:00-05:00" photographs a closed subway: the TTC answers, and has no trains.
@@ -132,18 +136,20 @@ final class AppModel {
     }
 
     static func load() async throws -> AppModel {
-        let (network, stops, routes, timetable, night) = try await Task.detached(priority: .userInitiated) {
+        let (network, stops, routes, timetable, timetables, night) = try await Task.detached(priority: .userInitiated) {
             func file(_ name: String) throws -> Data {
                 guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 return try Data(contentsOf: url)
             }
+            let network = try TransitNetwork(json: file("network"))
+            let timetables = TimetableStore(network: network, file: TimetableStore.standardFile)
             let stops = try Stop.load(json: file("stops"))
-            return (try TransitNetwork(json: file("network")), stops,
+            return (network, stops,
                     try JSONDecoder().decode([String: String].self, from: file("routes")),
-                    try? JSONDecoder().decode(Timetable.self, from: file("timetable")), // the app still works without these two
+                    timetables.load(bundled: try? file("timetable"), now: Date()), timetables, // the app still works without a timetable
                     try? NightNetwork(json: file("night"), stops: stops))
         }.value
-        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable, night: night)
+        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable, timetables: timetables, night: night)
     }
 
     // MARK: Live feeds
@@ -152,7 +158,8 @@ final class AppModel {
         async let trains: Void = every(seconds: 20) { await self.loadTrains() }
         async let vehicles: Void = every(seconds: 15) { await self.loadVehicles() }
         async let others: Void = every(seconds: 60) { await self.loadAlerts(); await self.loadBikes() }
-        _ = await (trains, vehicles, others)
+        async let timetable: Void = every(seconds: 600) { await self.updateTimetable() }
+        _ = await (trains, vehicles, others, timetable)
     }
 
     private func every(seconds: Double, _ work: @MainActor @Sendable () async -> Void) async {
@@ -217,6 +224,19 @@ final class AppModel {
             alerts = try await client.alerts()
             alertsChecked = Date()
         }
+    }
+
+    /// Fetches the newest timetable now and then. If that fails the app keeps the one it has, which says itself when it has run out.
+    private func updateTimetable() async {
+        let now = Date()
+        guard TimetableStore.isDue(lastGood: Store.load("timetableChecked"), lastTry: timetableTried, now: now) else { return }
+        timetableTried = now
+        let (client, timetables, current) = (client, timetables, timetable)
+        // Away from the main thread, because checking every trip takes a moment.
+        let work = Task.detached(priority: .utility) { try timetables.adopt(try await client.timetableFile(), over: current, now: now) }
+        guard let newest = try? await work.value else { return }
+        timetable = newest
+        Store.save(now, "timetableChecked")
     }
 
     /// For a step-free plan, which should not rest on an old answer.

@@ -82,7 +82,7 @@ actor Cooldown {
     }
 }
 
-/// Everything the app asks the TTC and Bike Share Toronto for.
+/// Everything the app asks the TTC and Bike Share Toronto for, and the timetable file from our own repo.
 final class TransitClient: Sendable {
     typealias Fetch = @Sendable (URL) async throws -> Data
 
@@ -236,6 +236,13 @@ final class TransitClient: Sendable {
 
     private func feed(_ path: String) async throws -> Data { try await fetch(Self.feedAddress(path)) }
     private static func feedAddress(_ path: String) -> URL { URL(string: "https://gtfsrt.ttc.ca/\(path)?format=binary")! }
+
+    // MARK: Timetable
+
+    /// The newest timetable file, which this repo's Timetable workflow publishes. The City only offers a 60 MB zip.
+    func timetableFile() async throws -> Data {
+        try await fetch(URL(string: "https://raw.githubusercontent.com/MechatronicsBeginner/vitrolite/timetable-data/timetable.json")!)
+    }
 
     // MARK: Bike Share
 
