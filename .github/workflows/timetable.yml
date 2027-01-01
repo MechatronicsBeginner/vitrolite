@@ -1,9 +1,11 @@
-# Every Monday: rebuild the subway and LRT timetable from City data, and open a pull request if it changed.
-# A push that changes the script only tries it out, and keeps the result as an artifact.
+# Every morning: rebuild the subway and LRT timetable from City data. If it changed and passes every test, publish it on the
+# timetable-data branch, which the app downloads from. The City can post a new one only three days ahead, so weekly is too slow.
+# On Mondays: also open a pull request, so that the copy inside the app is a recent one.
+# A push to another branch only tries it out, and keeps the result as an artifact.
 name: Timetable
 on:
-  schedule: [{ cron: "0 9 * * 1" }]
-  push: { paths: [Tools/timetable.py, Tools/test_timetable.py, .github/workflows/timetable.yml] }
+  schedule: [{ cron: "0 9 * * 1" }, { cron: "0 9 * * 0,2-6" }]
+  push: { paths: [Tools/timetable.py, Tools/test_timetable.py, Tools/publish_timetable.sh, .github/workflows/timetable.yml] }
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "timetable-${{ github.ref }}" }
@@ -14,15 +16,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 Tools/test_timetable.py
+      - name: Start from the published timetable, which can hold one that main never got
+        run: |
+          [ -z "$(git ls-remote --heads origin timetable-data)" ] && exit 0
+          git fetch --depth 1 origin timetable-data
+          git show FETCH_HEAD:timetable.json > Vitrolite/Resources/timetable.json
       - run: python3 Tools/timetable.py | tee report.txt
         shell: bash # stops if the script does, even though tee succeeds
       - run: swift test # a pull request opened by this job does not start the usual checks
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: timetable, path: "report.txt\nVitrolite/Resources/timetable.json", retention-days: 7 }
+  publish:
+    needs: rebuild
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: timetable }
+      - run: bash Tools/publish_timetable.sh Vitrolite/Resources/timetable.json
   propose:
     needs: rebuild
-    if: github.event_name != 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 9 * * 1')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write, pull-requests: write }
