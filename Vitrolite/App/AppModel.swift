@@ -44,12 +44,16 @@ enum Feed: Hashable { case trains, vehicles, bikes, alerts }
 @Observable
 final class AppModel {
     let network: TransitNetwork
-    let stops: [Stop]
-    let routeNames: [String: String]
-    let night: NightNetwork?
+    /// Stops, route names, night buses and streetcar lines. Replaced when newer ones are downloaded, or their first day comes.
+    private(set) var surface: SurfaceNetwork
+    var stops: [Stop] { surface.stops }
+    var routeNames: [String: String] { surface.routeNames }
+    var night: NightNetwork { surface.night }
+    private var surfaceFile: SurfaceFile
     /// For when nothing live answers. Replaced when a newer one is downloaded.
     private(set) var timetable: Timetable?
     private let timetables: TimetableStore
+    private static let surfaces = CityStore<SurfaceFile>("surface.json"), trips = CityStore<TripTable>("trips.json")
     private var timetableTried: Date?
     let client: TransitClient
     let planner: TripPlanner
@@ -100,12 +104,12 @@ final class AppModel {
     private let pretendNow: Date?
     #endif
 
-    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?, timetables: TimetableStore, night: NightNetwork?) {
+    private init(network: TransitNetwork, surfaceFile: SurfaceFile, timetable: Timetable?, timetables: TimetableStore) {
+        let surface = surfaceFile.network(on: Date()), stops = surface.stops
         self.network = network
-        self.stops = stops
-        self.routeNames = routeNames
+        self.surfaceFile = surfaceFile
+        self.surface = surface
         self.timetable = timetable
-        self.night = night
         self.timetables = timetables
         let lines = LineCheck(file: LineCheck.standardFile)
         #if DEBUG
@@ -150,20 +154,18 @@ final class AppModel {
     }
 
     static func load() async throws -> AppModel {
-        let (network, stops, routes, timetable, timetables, night) = try await Task.detached(priority: .userInitiated) {
+        let (network, surface, timetable, timetables) = try await Task.detached(priority: .userInitiated) {
             func file(_ name: String) throws -> Data {
                 guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 return try Data(contentsOf: url)
             }
             let network = try TransitNetwork(json: file("network"))
             let timetables = TimetableStore(network: network, file: TimetableStore.standardFile)
-            let stops = try Stop.load(json: file("stops"))
-            return (network, stops,
-                    try JSONDecoder().decode([String: String].self, from: file("routes")),
-                    timetables.load(bundled: try? file("timetable"), now: Date()), timetables, // the app still works without a timetable
-                    try? NightNetwork(json: file("night"), stops: stops))
+            let bundled = try file("surface")
+            return (network, try surfaces.load(bundled: bundled, now: Date()) ?? SurfaceFile(checking: bundled, now: Date()),
+                    timetables.load(bundled: try? file("timetable"), now: Date()), timetables) // the app still works without a timetable
         }.value
-        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable, timetables: timetables, night: night)
+        return AppModel(network: network, surfaceFile: surface, timetable: timetable, timetables: timetables)
     }
 
     // MARK: Live feeds
@@ -253,14 +255,36 @@ final class AppModel {
     /// Fetches the newest timetable now and then. If that fails the app keeps the one it has, which says itself when it has run out.
     private func updateTimetable() async {
         let now = Date()
+        await showSurface(on: now)
         guard TimetableStore.isDue(lastGood: Store.load("timetableChecked"), lastTry: timetableTried, now: now) else { return }
         timetableTried = now
-        let (client, timetables, current) = (client, timetables, timetable)
+        let (client, timetables, current, known) = (client, timetables, timetable, surfaceFile.version)
         // Away from the main thread, because checking every trip takes a moment.
-        let work = Task.detached(priority: .utility) { try timetables.adopt(try await client.timetableFile(), over: current, now: now) }
+        let work = Task.detached(priority: .utility) { try timetables.adopt(try await client.cityFile("timetable.json"), over: current, now: now) }
         guard let newest = try? await work.value else { return }
         timetable = newest
+        // The other two are bigger and come from the same City file, so they are only fetched when that one changed.
+        if let version = newest.version, version > known {
+            let more = Task.detached(priority: .utility) {
+                // For planning: saved, not kept in memory. GitHub can serve old copies for a few minutes, and then this tries again later.
+                guard try Self.trips.adopt(try await client.cityFile("trips.json"), now: now).version >= version else { throw CityFileProblem.dates }
+                return try Self.surfaces.adopt(try await client.cityFile("surface.json"), now: now)
+            }
+            guard let file = try? await more.value else { return }
+            surfaceFile = file
+            await showSurface(on: now)
+            guard file.version >= version else { return }
+        }
         Store.save(now, "timetableChecked")
+    }
+
+    /// The stops for today, which change on the first day of a new timetable.
+    private func showSurface(on now: Date) async {
+        let today = surfaceFile.network(on: now)
+        guard today.version != surface.version else { return }
+        surface = today
+        savedStops = Stop.refresh(savedStops, from: today.stops)
+        await client.use(today.stops)
     }
 
     /// For a step-free plan, which should not rest on an old answer.

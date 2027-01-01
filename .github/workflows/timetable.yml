@@ -1,13 +1,16 @@
-# Every morning: rebuild the subway and LRT timetable from City data. If it changed and passes every test, publish it on the
-# timetable-data branch, which the app downloads from. The City can post a new one only three days ahead, so weekly is too slow.
-# On Mondays: also open a pull request, so that the copy inside the app is a recent one.
-# A push to another branch only tries it out, and keeps the result as an artifact.
+# Every morning: rebuild the timetable, stops, route names, night buses, streetcar lines and trips from City data. If they pass
+# every test, publish them on the timetable-data branch, which the app downloads from. The City can post a new timetable only
+# three days ahead, so weekly is too slow.
+# On Mondays: also open a pull request, so that the copies inside the app are recent.
+# A push to another branch only tries it out, and keeps the result as an artifact. With [data] in the message, or run from the Actions tab, it also commits the
+# files to that branch: needed after changing a script or a format, because the City's server cannot be reached from everywhere.
 name: Timetable
 on:
   schedule: [{ cron: "0 9 * * 1" }, { cron: "0 9 * * 0,2-6" }]
-  push: { paths: [Tools/timetable.py, Tools/test_timetable.py, Tools/publish_timetable.sh, .github/workflows/timetable.yml] }
+  push: { paths: [Tools/refresh.py, Tools/timetable.py, Tools/stops.py, Tools/night.py, Tools/tracks.py, Tools/trips.py, Tools/test_timetable.py, Tools/publish_timetable.sh, .github/workflows/timetable.yml] }
   workflow_dispatch:
 permissions: { contents: read }
+env: { FILES: "Vitrolite/Resources/timetable.json Vitrolite/Resources/surface.json Vitrolite/Resources/trips.json" }
 concurrency: { group: "timetable-${{ github.ref }}" }
 jobs:
   rebuild:
@@ -16,17 +19,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 Tools/test_timetable.py
-      - name: Start from the published timetable, which can hold one that main never got
+      - name: Start from the published files, which can hold a timetable that main never got
         run: |
           [ -z "$(git ls-remote --heads origin timetable-data)" ] && exit 0
           git fetch --depth 1 origin timetable-data
-          git show FETCH_HEAD:timetable.json > Vitrolite/Resources/timetable.json
-      - run: python3 Tools/timetable.py | tee report.txt
+          for FILE in $FILES; do
+            if git cat-file -e FETCH_HEAD:$(basename $FILE); then git show FETCH_HEAD:$(basename $FILE) > $FILE; fi
+          done
+      - run: python3 Tools/refresh.py | tee report.txt
         shell: bash # stops if the script does, even though tee succeeds
-      - run: swift test # a pull request opened by this job does not start the usual checks
+      - name: Test, because a pull request opened by this job does not start the usual checks
+        run: swift test > test.log 2>&1 || { grep -E "error:|^trips.json" test.log | sort -u | cut -c1-400 | head -40 >> report.txt; tail -3 test.log >> report.txt; exit 1; }
+      - run: grep "^trips.json" test.log >> report.txt
+      - name: Show the report on the run's page, where the API can read it too
+        if: always()
+        run: |
+          python3 -c "
+          text = open('report.txt').read()
+          for i in range(0, min(len(text), 27000), 3000): print('::notice title=report::' + text[i:i+3000].replace('%', '%25').replace('\n', '%0A'))"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: timetable, path: "report.txt\nVitrolite/Resources/timetable.json", retention-days: 7 }
+        with: { name: timetable, path: "report.txt\nVitrolite/Resources/timetable.json\nVitrolite/Resources/surface.json\nVitrolite/Resources/trips.json", retention-days: 7 }
   publish:
     needs: rebuild
     if: github.ref == 'refs/heads/main'
@@ -37,7 +50,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: timetable }
-      - run: bash Tools/publish_timetable.sh Vitrolite/Resources/timetable.json
+      - run: bash Tools/publish_timetable.sh $FILES
+  commit:
+    needs: rebuild
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[data]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: timetable }
+      - run: |
+          git add $FILES
+          git diff --quiet --cached && { echo "No change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild the City files"
+          git push origin "HEAD:$GITHUB_REF_NAME"
   propose:
     needs: rebuild
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 9 * * 1')
@@ -51,13 +81,13 @@ jobs:
       - name: Open a pull request if the timetable changed
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          FILE=Vitrolite/Resources/timetable.json
-          git diff --quiet -- $FILE && { echo "No change"; exit 0; }
+          git add $FILES
+          git diff --quiet --cached && { echo "No change"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b timetable-update
-          git commit -m "Update the subway and LRT timetable from City data" -- $FILE
+          git commit -m "Update the TTC timetable from City data"
           git push --force origin timetable-update
           [ -n "$(gh pr list --head timetable-update --json number --jq '.[].number')" ] && exit 0
-          gh pr create --head timetable-update --title "Update the subway and LRT timetable" --body-file report.txt \
+          gh pr create --head timetable-update --title "Update the TTC timetable" --body-file report.txt \
             || { echo "::error::Turn on Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. The new timetable is on the timetable-update branch."; exit 1; }

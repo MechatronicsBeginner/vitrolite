@@ -6,6 +6,7 @@
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
   `[build][shots=vehicles]` takes only the pictures with that word in their name, which is much quicker.
   Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
+- City files: put `[data]` in the message of a push that changes one of their Tools scripts, and GitHub rebuilds and commits them to your branch.
 - `REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording` scores the train positions. Recordings come from the Record trains workflow.
 - TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
 
@@ -18,13 +19,15 @@
 | Core/StopNumbers.swift (63) | which of the TTC's two sets of stop IDs the arrivals feed uses |
 | Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
-| Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/TransitClient.swift (298) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
 | Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
 | Core/Places.swift (61) | Explore entries |
-| Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
+| Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/refresh.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
+| Core/Surface.swift (90) | stops, route names, night stops and streetcar lines for a day; `CityStore` keeps downloads |
+| Core/TripTable.swift (127) | every scheduled trip, for planning; not used on screen yet |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
@@ -35,7 +38,7 @@
 | Map/MarkerArt.swift (174) | marker drawing |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
-| Tests/…/CoreTests.swift (361) | all tests; fake TTC in `testClient` |
+| Tests/…/CoreTests.swift (364) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
@@ -63,7 +66,8 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 
 ## Traps already hit
 - Two files may not share a name, even in different folders.
-- Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them.
+- Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them, or change a file's format there: publish a new name.
+- Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
 - A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
@@ -73,4 +77,4 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Step-free trips may ride through a station without elevators. Only boarding, leaving and changing need them.
 - An accessibility alert's platform IDs can include the wrong station. Use `network.stations(for:)`, never the title text.
 - A stop's `id` is its pole number, not the feed's ID. Use `feedID(_:)` with the set `StopNumbers` found, or another stop's times appear.
-- Resources/stops.json is 640 KB. Query it with a one-line script; do not read it.
+- Resources/surface.json is 720 KB and trips.json 2.4 MB. Query them with a one-line script; do not read them.
