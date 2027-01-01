@@ -20,13 +20,13 @@
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
 | Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
-| Core/AlertWatch.swift (150) | alerts for chosen lines: which, when, never twice, and the words of a notification |
+| Core/AlertWatch.swift (129) | alerts for chosen lines: which, when, never twice, and the words of a notification |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
 | Core/NightBuses.swift (100) | closed subway or failed feed (`SubwayState`), and Blue Night routes near a place |
 | Core/Colours.swift (43) | line colours and the contrast sum |
-| App/LineAlerts.swift (180) | permission, background checks and notifications; runs without `AppModel` |
+| App/LineAlerts.swift (160) | permission, background checks and notifications; runs without `AppModel` |
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
