@@ -118,32 +118,82 @@ struct TimesView: View {
     }
 }
 
+/// "8:42 AM, then 8:47 AM, 8:52 AM". Clock times, so they never look like the live "3 min".
+struct ScheduledTimesView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let times: [Date]?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            if textSize.isAccessibilitySize, let times, let first = times.first {
+                // One line at the largest sizes, because rows on the line diagram have a fixed height.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Clock.text(first)).font(.body.weight(.semibold)).monospacedDigit()
+                    if times.count > 1 { Text("then " + Clock.text(times[1])).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                }
+            } else if let times, let first = times.first {
+                Text(Clock.text(first)).font(.body.weight(.semibold)).monospacedDigit()
+                if times.count > 1 {
+                    Text("then " + times.dropFirst().map(Clock.text).joined(separator: ", "))
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+            } else {
+                Text("No answer").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Goes above every list of timetable times.
+struct ScheduledNote: View {
+    /// False when the timetable has nothing for now either.
+    let hasTimes: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(hasTimes ? "Scheduled, not live" : "No train times", systemImage: "calendar").font(.subheadline.weight(.bold))
+            Text(hasTimes ? "Live times are not answering. These come from the TTC timetable and leave out delays and closures."
+                 : "Live times are not answering, and the timetable in this app does not cover right now.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Says that subway times come from the TTC's second feed, which sometimes leaves trains out.
 struct BackupNote: View {
     static let text = "Using the TTC's backup feed. Some trains may be missing.", icon = "exclamationmark.arrow.triangle.2.circlepath"
     var body: some View { Label(Self.text, systemImage: Self.icon).font(.subheadline) }
 }
 
-/// Live subway and LRT departures for one station.
+/// Subway and LRT departures for one station: live, or from the timetable when nothing live answers.
 struct StationDepartures: View {
     @Environment(AppModel.self) private var model
     let station: String
     @State private var departures: [String: [Int]?]?
+    @State private var scheduled: [String: [Date]]?
     @State private var onBackup = false
 
     var body: some View {
         // A stack, not a Group: .task on a Group would start one loop per row.
         VStack(alignment: .leading, spacing: 14) {
             if let departures {
+                if let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty) }
                 ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
                     SplitRow {
                         LineBullet(pattern.line)
                         Text("toward \(pattern.terminus)")
                     } trailing: {
-                        TimesView(minutes: departures[pattern.id] ?? nil)
+                        if let scheduled {
+                            ScheduledTimesView(times: scheduled[pattern.id])
+                        } else {
+                            TimesView(minutes: departures[pattern.id] ?? nil)
+                        }
                     }
                 }
-                if onBackup { BackupNote().foregroundStyle(.secondary) }
+                if onBackup, scheduled == nil { BackupNote().foregroundStyle(.secondary) }
             } else {
                 HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
             }
@@ -151,7 +201,12 @@ struct StationDepartures: View {
         .task(id: station) {
             await repeating(every: 20) {
                 let answer = await model.client.departures(at: station), backup = await model.client.showsBackupTimes
-                if !Task.isCancelled { departures = answer; onBackup = backup }
+                guard !Task.isCancelled else { return }
+                departures = answer
+                onBackup = backup
+                scheduled = model.scheduled(insteadOf: answer) { id in
+                    model.network.pattern(id)?.boardingIndex(station).map { (pattern: id, index: $0) }
+                }
             }
         }
     }

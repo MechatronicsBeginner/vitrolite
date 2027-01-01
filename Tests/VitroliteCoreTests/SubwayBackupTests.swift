@@ -50,6 +50,15 @@ final class SubwayBackupTests: XCTestCase {
         XCTAssertTrue(note, "the screen has to say so")
     }
 
+    /// The backup feed has no Line 6, so its stations need the timetable even while other lines have live times.
+    func testLineMissingFromTheBackupGetsTheTimetable() async {
+        let client = client(TTC([feed([[(platforms[0], 3.5)]])]))
+        let sentinel = await client.departures(at: "Sentinel"), sheppard = await client.departures(at: "Sheppard-Yonge")
+        XCTAssertEqual(Set(sentinel.keys), ["6:0", "6:1"])
+        XCTAssertTrue(Timetable.standsIn(for: sentinel.values))
+        XCTAssertFalse(Timetable.standsIn(for: sheppard.values), "part of the station is live")
+    }
+
     func testEmptyBackupIsAskedAgain() async {
         let p = platforms, full = feed([[(p[0], 3.5)]]), ttc = TTC([feed([]), feed([]), full])
         let board = await client(ttc).board(network.pattern("4:0")!), asked = await ttc.backupAsked
