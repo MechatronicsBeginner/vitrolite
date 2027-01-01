@@ -27,7 +27,7 @@ at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 
 - It has gaps `ntas` does not. The next train was missing at 18 of 191 platforms, 10 of them on Line 5.
 - It often answers 200 with no trains at all: 5 of 15 requests in one minute. Empty means "ask again", not "no trains".
 - Line 6 is stuck: every time in it was dated 1 December 2026. Drop times in the past.
-- Only an arrival time is given, good to about a minute. Train ids are not steady: a third of them changed within a minute.
+- Only an arrival time is given, good to about a minute. Train ids are not steady: 20 of 58 trip and vehicle id pairs were gone a minute later.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
 number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
