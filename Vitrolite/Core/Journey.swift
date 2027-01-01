@@ -17,8 +17,8 @@ struct TripEnd: Hashable, Codable, Sendable {
 }
 
 /// A planned trip, with the time of every step. All times are predictions or from the timetable, and walks are estimates.
-struct Journey: Hashable, Sendable {
-    struct Walk: Hashable, Sendable {
+struct Journey: Hashable, Codable, Sendable {
+    struct Walk: Hashable, Codable, Sendable {
         let from: String, to: String
         /// Zero between platforms of one station.
         let metres: Double
@@ -26,15 +26,15 @@ struct Journey: Hashable, Sendable {
         let path: [Coordinate]
         var withinStation: Bool { metres == 0 && from == to }
     }
-    enum Source: Hashable, Sendable {
+    enum Source: String, Hashable, Codable, Sendable {
         /// The vehicle's own predicted time.
         case live
         case scheduled
         /// The usual gap between trains, where the timetable does not cover the day.
         case average
     }
-    struct Ride: Hashable, Sendable {
-        struct Call: Hashable, Sendable {
+    struct Ride: Hashable, Codable, Sendable {
+        struct Call: Hashable, Codable, Sendable {
             let name: String
             /// Pole number, or the platform ID of a station.
             let code: String
@@ -67,7 +67,7 @@ struct Journey: Hashable, Sendable {
             return line != nil && end.hasSuffix(" Station") ? String(end.dropLast(8)) : end
         }
     }
-    enum Step: Hashable, Sendable { case walk(Walk), ride(Ride) }
+    enum Step: Hashable, Codable, Sendable { case walk(Walk), ride(Ride) }
 
     let from: String, to: String
     let steps: [Step]

@@ -259,6 +259,16 @@ final class TransitClient: Sendable {
         return (buses?.ids == nil ? nil : buses?.trips, trains.isEmpty && !jobs.isEmpty ? nil : trains)
     }
 
+    /// What the TTC predicts for a trip someone is making. Platforms that did not answer, or whose line stopped changing, are left out.
+    func sightings(for ride: RideAlong, now: Date = Date()) async -> (trains: [String: [Int]], vehicles: [SurfaceTrip]?) {
+        let wanted = Set(ride.platforms(at: now))
+        let jobs = network.patterns.flatMap { p in p.platforms.indices.filter { wanted.contains(p.platforms[$0]) }.map { (p, $0) } }
+        var trains: [String: [Int]] = [:]
+        if !jobs.isEmpty { for answer in await ask(jobs) { if let next = answer.next { trains[answer.pattern.platforms[answer.index]] = next } } }
+        guard ride.needsVehicles(at: now), let (_, times) = try? await surfaceTimes(), times.ids != nil else { return (trains, nil) }
+        return (trains, times.trips)
+    }
+
     func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
         let (stopNumbers, all) = try await surfaceTimes()
         guard let ids = all.ids else { throw TransitError.stopNumbersUnclear }

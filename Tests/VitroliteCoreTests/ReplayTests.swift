@@ -3,7 +3,8 @@ import XCTest
 
 final class ReplayTests: XCTestCase {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    private let network = try! TransitNetwork(json: Data(contentsOf: root.appendingPathComponent("Vitrolite/Resources/network.json")))
+    private static let network = try! TransitNetwork(json: Data(contentsOf: root.appendingPathComponent("Vitrolite/Resources/network.json")))
+    private var network: TransitNetwork { Self.network }
 
     /// Score a real recording: REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording
     func testReplayRecording() throws {
@@ -13,7 +14,7 @@ final class ReplayTests: XCTestCase {
 
     /// A recording of made-up trains, one every 6 minutes, in the logger's format. `hold` stops every train for that
     /// many minutes on reaching platform 12, and the countdowns know nothing of it until then.
-    private func recording(_ p: Pattern, minutes: Int = 60, hold: Double = 0) throws -> TrainLog {
+    static func recording(_ p: Pattern, minutes: Int = 60, hold: Double = 0) throws -> TrainLog {
         var lines: [String] = []
         for tick in 0..<(minutes * 4) {
             let now = Double(tick) / 4
@@ -32,7 +33,7 @@ final class ReplayTests: XCTestCase {
     }
 
     func testReplayFindsRealArrivals() throws {
-        let p = network.pattern("2:0")!, log = try recording(p)
+        let p = network.pattern("2:0")!, log = try Self.recording(p)
         let runs = Truth.runs(p, log.readings[p.id]!)
         XCTAssertGreaterThan(runs.count, 10)
         for run in runs {
@@ -46,7 +47,7 @@ final class ReplayTests: XCTestCase {
     }
 
     func testReplayScoresPunctualTrainsWell() throws {
-        let p = network.pattern("2:0")!, score = Replay.score(p, try recording(p).readings[p.id]!)
+        let p = network.pattern("2:0")!, score = Replay.score(p, try Self.recording(p).readings[p.id]!)
         XCTAssertGreaterThan(score.errors.count, 500)
         XCTAssertLessThan(Score.middle(score.errors.map { abs($0) }, 0.9), 0.5)
         XCTAssertLessThan(score.phantom, 0.05)
@@ -56,7 +57,7 @@ final class ReplayTests: XCTestCase {
 
     /// The point of the replay: if trains come later than promised, the score has to say so, and by how much.
     func testReplayNoticesLateTrains() throws {
-        let p = network.pattern("2:0")!, score = Replay.score(p, try recording(p, hold: 2).readings[p.id]!)
+        let p = network.pattern("2:0")!, score = Replay.score(p, try Self.recording(p, hold: 2).readings[p.id]!)
         XCTAssertEqual(Score.middle(score.errors, 0.95), 2, accuracy: 0.5)
         XCTAssertLessThan(abs(Score.middle(score.errors, 0.3)), 0.5)
     }

@@ -11,6 +11,7 @@ struct WidgetGallery: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                if situation == "ride" { rides }
                 HStack(spacing: 12) { home("Union", .small); home("St George", .small) }
                 HStack(spacing: 12) { home("Union|1:0", .small); home("Kipling", .small, inColour: false) }
                 home("St George", .medium)
@@ -35,6 +36,23 @@ struct WidgetGallery: View {
                 case "expired": timeline.last
                 case "loading": StationBoard.loading(choice, in: loader.network, at: Date())
                 default: timeline.first
+                }
+            }
+        }
+    }
+
+    /// The Lock Screen of the trip that "-startRide YES" left behind: before and on each ride, as the app leaves it and as iOS changes it.
+    @ViewBuilder private var rides: some View {
+        let ride: RideAlong? = Store.load("ride")
+        if let ride {
+            ForEach(Array(ride.legs.indices), id: \.self) { k in
+                ForEach([ride.legs[k].times[0] - 30, ride.legs[k].times[0] + 30], id: \.self) { time in
+                    if let glance = ride.glance(at: time) {
+                        ForEach([false, true], id: \.self) { stale in
+                            RideLockScreen(glance: glance, stale: stale)
+                                .frame(width: 408).background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 24))
+                        }
+                    }
                 }
             }
         }
