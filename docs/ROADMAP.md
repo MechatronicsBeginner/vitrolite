@@ -1,0 +1,86 @@
+# Roadmap
+
+One item per chat, in order. Each lists what must be true to call it done. Size: S is one sitting, M a few, L is staged.
+
+| # | Item | Size | Status |
+| --- | --- | --- | --- |
+| 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
+| 2 | Check the estimator against reality | M | |
+| 3 | Live elevator outages | S | |
+| 4 | Home Screen widget | M | |
+| 5 | Ride-along with "get off next stop" | M | |
+| 6 | Timetable data pipeline | M | |
+| 7 | Bus and streetcar trip planning | L | needs 6 |
+| 8 | GO Transit and UP Express | M | needs Metrolinx key |
+| 9 | Alerts for your lines | M | |
+| 10 | Fares | S | needs 7 or 8 |
+
+## 1. First build on the phone
+Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
+- Mac build green. Installed on the iPhone 16 Pro Max. Every tab opened with live data.
+- Five stations compared with ttc.ca at the same minute; differences written down here.
+- Map stays smooth with buses on at city zoom.
+
+1 January 2027: Apple's compiler accepted the app unchanged, and all five tabs opened in the simulator with live data.
+Some showed "No answer" because the TTC refuses too many requests; the app now asks in batches (see FEEDS.md).
+Left: TestFlight upload, install, the five-station comparison, and map smoothness on the phone.
+
+## 2. Check the estimator against reality
+Tests only prove it on perfect trains. Log real predictions on a Linux runner for an hour at rush hour, then replay them.
+- Reported: how well a position now predicts the arrival 5 minutes later, per line, before and after tuning.
+- Gain, gate and polling step chosen from that data, with the numbers recorded in this file. Batched requests make
+  asking every platform, not every third, affordable now.
+- A trimmed log kept as a test fixture, under 200 KB.
+
+## 3. Live elevator outages
+The alerts feed already carries them; the planner ignores them.
+- Platform IDs in effect-11 alerts matched to stations. Escalator-only alerts do not block step-free trips.
+- Shown on the station page. Step-free trips avoid affected boarding, leaving and transfer stations, and say why.
+- If the alerts feed is down, step-free results say outages could not be checked.
+
+## 4. Home Screen widget
+- Small, medium and Lock Screen sizes, fetching the TTC itself through `Core`.
+- The station is chosen in the widget's own settings. That avoids needing an App Group.
+- Shows arrival clock times, not "3 min", because iOS decides when a widget refreshes and a countdown would go stale.
+- Shows the time it was last updated.
+
+## 5. Ride-along
+- Start from a planned trip: current step, next stop, stops left.
+- Local notification one stop before changing or leaving, and a Live Activity. No push server.
+- Uses train predictions, not GPS, since most of Line 1 and 2 is underground. Says so when it loses the train.
+
+## 6. Timetable data pipeline
+Everything about scheduled buses and streetcars depends on this.
+- First measure: size of the TTC timetable after removing repeats, and load time on the phone. Write both down here
+  before choosing between bundling it and downloading it. A private repo cannot serve downloads to the app.
+- A weekly Linux job rebuilds `network.json`, `stops.json`, `routes.json` and the new timetable file from City data,
+  and opens a pull request if they changed.
+- Replaces the third-party extracts credited in the README.
+- Gives a timetable fallback, clearly marked "scheduled", when live times fail.
+
+## 7. Bus and streetcar trip planning
+- RAPTOR in `Core`, replacing Dijkstra for mixed trips, with walking between nearby stops.
+- Start from an address, a saved place or "here".
+- Choices: fastest, fewest transfers, least walking, step-free.
+- Live delays applied to the first leg. Blue Night routes work after 1:30 a.m.
+- Checked against a slow brute-force search on 500 random trips. Under 300 ms on the phone.
+
+## 8. GO Transit and UP Express
+Register for the key now: approval is manual and can take up to 10 business days.
+- Key typed into the app's settings and kept in the Keychain. Never in the repo.
+- GO and UP trains on the map, departures at their stations, and alerts. Works without a key by hiding the layer.
+- Metrolinx's licence read first; its limits on branding and sharing noted here.
+
+## 9. Alerts for your lines
+Without a server, iOS chooses when the app may check in the background, so alerts can be late.
+- Pick lines, days and hours. Checks when iOS allows, and always when the app opens.
+- The settings screen says plainly that alerts are not guaranteed.
+- If that proves too weak in a week of use, decide then whether a small server is worth it.
+
+## 10. Fares
+- Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.
+
+## Not doing
+- Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.
+- Shared "hidden gems": needs accounts and moderation.
+- Crowding guesses for trains: the TTC publishes none, so any number would be invented.

@@ -1,0 +1,221 @@
+import SwiftUI
+
+/// Repeats work while a view is on screen.
+func repeating(every seconds: Double, _ work: @MainActor @Sendable () async -> Void) async {
+    while !Task.isCancelled {
+        await work()
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+}
+
+enum Clock {
+    private static let toronto: Date.FormatStyle = {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = TimeZone(identifier: "America/Toronto") ?? .current
+        return style
+    }()
+    static func text(_ date: Date) -> String { date.formatted(toronto) }
+}
+
+func minutesText(_ minutes: Int) -> String { minutes < 1 ? "Due" : "\(minutes) min" }
+
+func distanceText(_ metres: Double) -> String {
+    metres < 950 ? "\(Int((metres / 10).rounded()) * 10) m" : String(format: "%.1f km", metres / 1000)
+}
+
+/// The round line number. The digit is always there, so colour never carries meaning alone.
+struct LineBullet: View {
+    @Environment(AppModel.self) private var model
+    let line: TransitLine
+    @ScaledMetric private var size: CGFloat
+    init(_ line: TransitLine, size: CGFloat = 30) { self.line = line; _size = ScaledMetric(wrappedValue: size) }
+
+    var body: some View {
+        Text(line.rawValue)
+            .font(.system(size: size * 0.58, weight: .heavy))
+            .foregroundStyle(model.palette.textColor(line))
+            .frame(width: size, height: size)
+            .background(model.palette.color(line), in: Circle())
+            .accessibilityLabel("Line \(line.rawValue)")
+    }
+}
+
+/// "3 min, then 7, 11"
+struct TimesView: View {
+    /// Nil when that platform did not answer.
+    let minutes: [Int]?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            if let minutes {
+                if let first = minutes.first {
+                    Text(minutesText(first)).font(.title3.weight(.bold)).monospacedDigit()
+                    if minutes.count > 1 {
+                        Text("then " + minutes.dropFirst().map(String.init).joined(separator: ", "))
+                            .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                } else {
+                    Text("None due").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("No answer").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Live subway and LRT departures for one station.
+struct StationDepartures: View {
+    @Environment(AppModel.self) private var model
+    let station: String
+    @State private var departures: [String: [Int]?]?
+
+    var body: some View {
+        // A stack, not a Group: .task on a Group would start one loop per row.
+        VStack(alignment: .leading, spacing: 14) {
+            if let departures {
+                ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
+                    HStack(spacing: 12) {
+                        LineBullet(pattern.line)
+                        Text("toward \(pattern.terminus)")
+                        Spacer(minLength: 8)
+                        TimesView(minutes: departures[pattern.id] ?? nil)
+                    }
+                }
+            } else {
+                HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
+            }
+        }
+        .task(id: station) {
+            await repeating(every: 20) {
+                let answer = await model.client.departures(at: station)
+                if !Task.isCancelled { departures = answer }
+            }
+        }
+    }
+}
+
+/// Live bus and streetcar arrivals for one stop.
+struct StopArrivals: View {
+    @Environment(AppModel.self) private var model
+    let stop: Stop
+    var limit = 8
+    @State private var arrivals: [Arrival]?
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let arrivals, !arrivals.isEmpty {
+                ForEach(arrivals.prefix(limit), id: \.self) { arrival in
+                    HStack(spacing: 12) {
+                        Text(arrival.route).font(.title3.weight(.bold)).frame(minWidth: 46, alignment: .leading)
+                        Text(model.routeNames[arrival.route] ?? "")
+                        Spacer(minLength: 8)
+                        Text(minutesText(arrival.minutes(from: Date()))).font(.title3.weight(.bold)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } else if arrivals != nil {
+                Text("Nothing predicted right now.").foregroundStyle(.secondary)
+            } else if let problem {
+                Text("Could not get times. \(problem)").foregroundStyle(.secondary)
+            } else {
+                HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
+            }
+        }
+        .task(id: stop) {
+            await repeating(every: 20) {
+                do {
+                    arrivals = try await model.client.arrivals(at: stop)
+                } catch {
+                    if !Task.isCancelled { arrivals = nil; problem = error.localizedDescription }
+                }
+            }
+        }
+    }
+}
+
+/// A sign in the style of the glossy Vitrolite tile on the 1954 station walls.
+struct TileSign: View {
+    let title: String
+    let subtitle: String
+    let fill: Color
+    let text: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.title.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+            if !subtitle.isEmpty { Text(subtitle).font(.subheadline.weight(.semibold)) }
+        }
+        .foregroundStyle(text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background {
+            ZStack {
+                fill
+                LinearGradient(colors: [.white.opacity(0.22), .clear], startPoint: .top, endPoint: .center)
+                Canvas { context, size in
+                    for x in stride(from: 72.0, to: size.width, by: 72) {
+                        context.fill(Path(CGRect(x: x, y: 0, width: 1, height: size.height)), with: .color(.black.opacity(0.14)))
+                    }
+                }
+            }
+        }
+        .overlay(alignment: .bottom) { Color.trim.frame(height: 4) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct AlertCard: View {
+    let alert: ServiceAlert
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(alert.effect, systemImage: alert.effect == "Accessibility" ? "figure.roll" : "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.bold)).foregroundStyle(Color.streetcar)
+            Text(alert.title).font(.subheadline)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A searchable list of stations to choose from.
+struct StationPicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @Binding var station: String
+    @State private var search = ""
+
+    private var names: [String] {
+        model.network.search(search)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(names, id: \.self) { name in
+                Button {
+                    station = name
+                    dismiss()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(name).foregroundStyle(Color.primary)
+                            if let former = TransitNetwork.formerNames[name] { Text("Formerly \(former)").font(.footnote).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        ForEach(model.network.lines(at: name)) { LineBullet($0, size: 24) }
+                    }
+                }
+            }
+            .overlay { if names.isEmpty { ContentUnavailableView.search(text: search) } }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Station name")
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+}

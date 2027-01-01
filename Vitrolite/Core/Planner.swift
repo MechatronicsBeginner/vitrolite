@@ -1,0 +1,84 @@
+import Foundation
+
+struct Trip: Hashable, Sendable {
+    struct Leg: Hashable, Sendable {
+        let pattern: Pattern
+        let board: Int
+        let leave: Int
+        /// Minutes walking between platforms, waiting, and riding.
+        let walk: Double, wait: Double, ride: Double
+
+        var from: String { pattern.stations[board] }
+        var to: String { pattern.stations[leave] }
+        var stops: Int { leave - board }
+        var stations: [String] { Array(pattern.stations[board...leave]) }
+    }
+    let legs: [Leg]
+    var minutes: Double { legs.reduce(0) { $0 + $1.walk + $1.wait + $1.ride } }
+    var stations: [String] { legs.flatMap(\.stations) }
+}
+
+/// Dijkstra's algorithm over (direction of a line, station) pairs.
+struct TripPlanner: Sendable {
+    let network: TransitNetwork
+
+    private struct Node: Hashable { let pattern: Int, stop: Int }
+
+    /// - Parameters:
+    ///   - penalty: extra minutes charged per transfer. A large value finds the fewest transfers.
+    ///   - firstWait: live minutes to the next train, by pattern ID. Without it, half the usual gap is used.
+    func trip(from origin: String, to goal: String, stepFree: Bool = false, penalty: Double = 1, firstWait: [String: Double]? = nil) -> Trip? {
+        guard origin != goal else { return nil }
+        if stepFree, network.stepFree(origin) != .yes || network.stepFree(goal) != .yes { return nil }
+        let patterns = network.patterns
+        var cost: [Node: Double] = [:], previous: [Node: Node] = [:], open: Set<Node> = []
+
+        func reach(_ node: Node, _ value: Double, from: Node?) {
+            guard value < cost[node, default: .infinity] else { return }
+            cost[node] = value
+            previous[node] = from
+            open.insert(node)
+        }
+        func initialWait(_ pattern: Pattern) -> Double? { firstWait == nil ? pattern.line.headway / 2 : firstWait?[pattern.id] }
+
+        for (k, pattern) in patterns.enumerated() {
+            if let stop = pattern.boardingIndex(origin), let wait = initialWait(pattern) { reach(Node(pattern: k, stop: stop), wait, from: nil) }
+        }
+        var arrived: Node?
+        while let node = open.min(by: { cost[$0]! < cost[$1]! }) {
+            open.remove(node)
+            let pattern = patterns[node.pattern], station = pattern.stations[node.stop], so = cost[node]!
+            if station == goal { arrived = node; break }
+            if node.stop + 1 < pattern.stations.count {
+                reach(Node(pattern: node.pattern, stop: node.stop + 1), so + pattern.minutes[node.stop + 1] - pattern.minutes[node.stop], from: node)
+            }
+            guard previous[node] != nil, !stepFree || network.stepFree(station) == .yes else { continue }
+            for (k, other) in patterns.enumerated() where other.line != pattern.line {
+                guard let stop = other.boardingIndex(station) else { continue }
+                reach(Node(pattern: k, stop: stop), so + network.transferWalk(at: station) + other.line.headway / 2 + penalty, from: node)
+            }
+        }
+        guard var node = arrived else { return nil }
+        var chain = [node]
+        while let back = previous[node] { chain.append(back); node = back }
+        chain.reverse()
+
+        var legs: [Trip.Leg] = [], start = 0
+        for i in chain.indices where i == chain.count - 1 || chain[i + 1].pattern != chain[i].pattern {
+            let pattern = patterns[chain[start].pattern], board = chain[start].stop, leave = chain[i].stop, first = legs.isEmpty
+            legs.append(Trip.Leg(pattern: pattern, board: board, leave: leave,
+                                 walk: first ? 0 : network.transferWalk(at: pattern.stations[board]),
+                                 wait: first ? initialWait(pattern) ?? 0 : pattern.line.headway / 2,
+                                 ride: pattern.minutes[leave] - pattern.minutes[board]))
+            start = i + 1
+        }
+        return Trip(legs: legs)
+    }
+
+    /// The fastest trip, plus one with fewer transfers when that is a different trip.
+    func options(from origin: String, to goal: String, stepFree: Bool, firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
+        guard let fast = trip(from: origin, to: goal, stepFree: stepFree, firstWait: firstWait) else { return [] }
+        let simple = trip(from: origin, to: goal, stepFree: stepFree, penalty: 60, firstWait: firstWait) ?? fast
+        return simple == fast ? [("Fastest, fewest transfers", fast)] : [("Fastest", fast), ("Fewest transfers", simple)]
+    }
+}

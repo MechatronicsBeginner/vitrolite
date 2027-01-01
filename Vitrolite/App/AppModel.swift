@@ -1,0 +1,257 @@
+import Foundation
+import Observation
+
+enum AppTab: String, Hashable { case map, arrivals, plan, explore, saved }
+
+/// Something tapped on the map.
+enum MapSelection: Hashable, Identifiable {
+    case station(String)
+    case stop(Stop)
+    case train(pattern: String, id: Int)
+    case vehicle(String)
+    case bikes(String)
+    case nearby
+
+    var id: String {
+        switch self {
+        case .station(let name): "station-" + name
+        case .stop(let stop): "stop-" + stop.id
+        case .train(let pattern, let id): "train-\(pattern)-\(id)"
+        case .vehicle(let id): "vehicle-" + id
+        case .bikes(let id): "bikes-" + id
+        case .nearby: "nearby"
+        }
+    }
+}
+
+struct MapLayers: Codable, Hashable {
+    var trains = true, streetcars = true, buses = false, bikes = false
+}
+
+/// A request to move the map. The ID makes repeating the same move possible.
+struct MapCommand: Equatable {
+    enum Target: Equatable { case network, downtown, around(Coordinate, metres: Double), fit([Coordinate]) }
+    let id = UUID()
+    let target: Target
+    static func == (a: MapCommand, b: MapCommand) -> Bool { a.id == b.id }
+}
+
+enum Feed: Hashable { case trains, vehicles, bikes, alerts }
+
+@MainActor
+@Observable
+final class AppModel {
+    let network: TransitNetwork
+    let stops: [Stop]
+    let routeNames: [String: String]
+    let client: TransitClient
+    let planner: TripPlanner
+
+    // Live data
+    private(set) var trackers: [String: TrainTracker] = [:]
+    private(set) var vehicles: [Vehicle] = []
+    private(set) var bikes: [BikeStation] = []
+    private(set) var alerts: [ServiceAlert] = []
+    private(set) var problems: [Feed: String] = [:]
+    private(set) var trainsLoaded = false
+    private var trainsAsked: [String: Date] = [:]
+
+    // Navigation
+    /// Launching with "-tab plan" opens that tab. The automatic build uses this for screenshots.
+    var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? .map {
+        didSet { if tab != oldValue { Task { await loadTrains() } } }
+    }
+    var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
+    var following: Train.ID?
+    var shownTrip: Trip?
+    private(set) var command = MapCommand(target: .downtown)
+    private(set) var location: Coordinate?
+    private(set) var locationProblem: String?
+
+    // Remembered between launches
+    var layers: MapLayers { didSet { Store.save(layers, "layers"); Task { await refreshLayers() } } }
+    var savedStations: [String] { didSet { Store.save(savedStations, "stations") } }
+    var savedStops: [Stop] { didSet { Store.save(savedStops, "stops") } }
+    var line: TransitLine { didSet { Store.save(line, "line"); Task { await loadTrains() } } }
+    var origin: String { didSet { Store.save(origin, "origin") } }
+    var destination: String { didSet { Store.save(destination, "destination") } }
+    var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
+    var palette: LinePalette { didSet { Store.save(palette, "palette") } }
+
+    private let finder = LocationFinder()
+
+    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String]) {
+        self.network = network
+        self.stops = stops
+        self.routeNames = routeNames
+        client = TransitClient(network: network)
+        planner = TripPlanner(network: network)
+        func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
+        layers = Store.load("layers") ?? MapLayers()
+        savedStations = (Store.load("stations") ?? ["Union", "Bloor-Yonge", "St George"]).filter { network.stations[$0] != nil }
+        savedStops = Store.load("stops") ?? []
+        line = Store.load("line") ?? .one
+        origin = known(Store.load("origin") ?? "Union", or: "Union")
+        destination = known(Store.load("destination") ?? "Aga Khan Park & Museum", or: "Kennedy")
+        stepFreeOnly = Store.load("stepFree") ?? false
+        palette = Store.load("palette") ?? .standard
+    }
+
+    static func load() async throws -> AppModel {
+        let (network, stops, routes) = try await Task.detached(priority: .userInitiated) {
+            func file(_ name: String) throws -> Data {
+                guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
+                return try Data(contentsOf: url)
+            }
+            return (try TransitNetwork(json: file("network")), try Stop.load(json: file("stops")),
+                    try JSONDecoder().decode([String: String].self, from: file("routes")))
+        }.value
+        return AppModel(network: network, stops: stops, routeNames: routes)
+    }
+
+    // MARK: Live feeds
+
+    func runFeeds() async {
+        async let trains: Void = every(seconds: 20) { await self.loadTrains() }
+        async let vehicles: Void = every(seconds: 15) { await self.loadVehicles() }
+        async let others: Void = every(seconds: 60) { await self.loadAlerts(); await self.loadBikes() }
+        _ = await (trains, vehicles, others)
+    }
+
+    private func every(seconds: Double, _ work: @MainActor @Sendable () async -> Void) async {
+        while !Task.isCancelled {
+            await work()
+            try? await Task.sleep(for: .seconds(seconds))
+        }
+    }
+
+    /// Runs one download and records whether it worked. Being cancelled is not a failure.
+    private func attempt(_ feed: Feed, _ work: () async throws -> Void) async {
+        do {
+            try await work()
+            problems[feed] = nil
+        } catch {
+            if !Task.isCancelled { problems[feed] = error.localizedDescription }
+        }
+    }
+
+    /// Only the trains on screen, and never the same ones twice within 15 seconds.
+    private func loadTrains() async {
+        let shown = switch tab {
+        case .map: layers.trains ? network.patterns : []
+        case .arrivals: network.patterns(on: line)
+        default: [Pattern]()
+        }
+        let start = Date()
+        let due = shown.filter { start.timeIntervalSince(trainsAsked[$0.id] ?? .distantPast) > 15 }
+        guard !due.isEmpty else { return }
+        for pattern in due {
+            // Back after a break: old positions would be wrong, so show none until new ones arrive.
+            if start.timeIntervalSince(trainsAsked[pattern.id] ?? start) > 90 { trackers[pattern.id] = nil }
+            trainsAsked[pattern.id] = start
+        }
+        await attempt(.trains) {
+            let positions = try await client.trainPositions(on: due)
+            let now = Date()
+            for pattern in due {
+                trackers[pattern.id, default: TrainTracker()].update(pattern: pattern, measured: positions[pattern.id] ?? [], now: now)
+            }
+            trainsLoaded = trainsAsked.count == network.patterns.count
+        }
+    }
+
+    private func loadVehicles() async {
+        guard layers.streetcars || layers.buses else { return }
+        await attempt(.vehicles) { vehicles = try await client.vehicles() }
+    }
+
+    private func loadBikes() async {
+        guard layers.bikes else { return }
+        await attempt(.bikes) { bikes = try await client.bikes() }
+    }
+
+    private func loadAlerts() async {
+        await attempt(.alerts) { alerts = try await client.alerts() }
+    }
+
+    private func refreshLayers() async {
+        await loadTrains()
+        if layers.bikes, bikes.isEmpty { await loadBikes() }
+        if layers.streetcars || layers.buses, vehicles.isEmpty { await loadVehicles() }
+    }
+
+    func trains(on pattern: Pattern) -> [Train] { trackers[pattern.id]?.trains ?? [] }
+    var allTrains: [Train] { network.patterns.flatMap(trains) }
+
+    // MARK: Actions
+
+    func move(to target: MapCommand.Target) { command = MapCommand(target: target) }
+
+    func showOnMap(_ selection: MapSelection) {
+        shownTrip = nil
+        tab = .map
+        self.selection = selection
+        switch selection {
+        case .station(let name): if let place = network.stations[name] { move(to: .around(place, metres: 1400)) }
+        case .stop(let stop): move(to: .around(stop.coordinate, metres: 500))
+        default: break
+        }
+    }
+
+    func showOnMap(_ trip: Trip) {
+        selection = nil
+        shownTrip = trip
+        tab = .map
+        move(to: .fit(trip.stations.compactMap { network.stations[$0] }))
+    }
+
+    func plan(from: String? = nil, to: String? = nil) {
+        if let from { origin = from }
+        if let to { destination = to }
+        selection = nil
+        tab = .plan
+    }
+
+    func toggle(station: String) {
+        if let i = savedStations.firstIndex(of: station) { savedStations.remove(at: i) } else { savedStations.append(station) }
+    }
+
+    func toggle(stop: Stop) {
+        if let i = savedStops.firstIndex(where: { $0.id == stop.id }) { savedStops.remove(at: i) } else { savedStops.append(stop) }
+    }
+
+    func isSaved(_ stop: Stop) -> Bool { savedStops.contains { $0.id == stop.id } }
+
+    func findNearby() async {
+        locationProblem = nil
+        shownTrip = nil
+        selection = .nearby
+        do {
+            let here = try await finder.find()
+            location = here
+            if isInToronto(here) { move(to: .around(here, metres: 700)) }
+        } catch {
+            locationProblem = error.localizedDescription
+        }
+    }
+
+    func isInToronto(_ place: Coordinate) -> Bool { place.distance(to: Coordinate(lat: 43.7, lon: -79.4)) < 45_000 }
+
+    func nearestStops(to place: Coordinate, count: Int = 6) -> [(stop: Stop, metres: Double)] {
+        Array(stops.map { (stop: $0, metres: $0.coordinate.distance(to: place)) }.sorted { $0.metres < $1.metres }.prefix(count))
+    }
+
+    func nearestStations(to place: Coordinate, count: Int = 2) -> [(name: String, metres: Double)] {
+        Array(network.stations.map { (name: $0.key, metres: $0.value.distance(to: place)) }.sorted { $0.metres < $1.metres }.prefix(count))
+    }
+}
+
+/// Small Codable wrapper around UserDefaults.
+enum Store {
+    static func save<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
+    }
+    static func load<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+}
