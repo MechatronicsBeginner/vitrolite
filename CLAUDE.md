@@ -4,6 +4,7 @@
 - `Tools/check.sh` runs engine tests and type-checks every screen without a Mac. First run installs Swift (about 2 min).
 - `Tools/check.sh types` is types only, about 4 seconds. Use it after each edit.
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
+  `[build][shots=vehicles]` takes only the pictures with that word in their name, which is much quicker.
   Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
 - `REPLAY_LOG=trains.jsonl swift test --filter testReplayRecording` scores the train positions. Recordings come from the Record trains workflow.
 - TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
@@ -27,7 +28,8 @@
 | App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Screens/NightScreen.swift (150) | night buses, and the note that explains why there are no trains |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
-| Map/MarkerArt.swift (152) | marker drawing |
+| Core/VehicleMarks.swift (36) | each vehicle's picture, when it shows, and where its pointer sits |
+| Map/MarkerArt.swift (174) | marker drawing |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
 | Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
