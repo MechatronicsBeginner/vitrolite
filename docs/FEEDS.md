@@ -42,7 +42,7 @@ apart, then the last good one is used while the feed's own clock says it is unde
 platforms are dropped. A platform it leaves out is "no answer", never "no trains". The screen says the backup is in use.
 `LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.
 
-**Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` is in one of two sets, see "Stop IDs" below. Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
+**Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` is in one of two sets, see "Stop IDs" below. Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full. `bearing` is the direction of travel: on 1 January 2027 every one of 885 vehicles had one, and for 549 that had moved it was within 3 degrees of their actual path at the median, within 45 for 508.
 
 **Arrivals**: a trip's first stop often has only a departure. Relationship 1 is skipped, 2 is no data.
 
