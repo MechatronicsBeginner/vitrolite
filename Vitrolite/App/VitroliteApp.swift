@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct VitroliteApp: App {
@@ -19,10 +20,27 @@ struct VitroliteApp: App {
 struct LaunchView: View {
     @State private var model: AppModel?
     @State private var failure: String?
+    /// The station of a tapped widget. The tap can start the app, and then it arrives before there is a map to show it on.
+    @State private var tapped: String?
 
     var body: some View {
+        ZStack { content }
+            .onOpenURL { tapped = BoardChoice.station(in: $0); showTapped() }
+    }
+
+    private func showTapped() {
+        guard let model, let station = tapped else { return }
+        tapped = nil
+        if model.network.stations[station] != nil { model.showOnMap(.station(station)) }
+    }
+
+    @ViewBuilder private var content: some View {
         if let model {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "widgets") { WidgetGallery() } else { RootView().environment(model) }
+            #else
             RootView().environment(model)
+            #endif
         } else {
             // Plain, like the system launch screen before it, so nothing flashes on the way in.
             ZStack {
@@ -32,7 +50,7 @@ struct LaunchView: View {
                 }
             }
             .task {
-                do { model = try await AppModel.load() } catch { failure = error.localizedDescription }
+                do { model = try await AppModel.load(); showTapped() } catch { failure = error.localizedDescription }
             }
         }
     }
@@ -64,7 +82,8 @@ struct RootView: View {
         }
         // Live feeds run only while the app is on screen.
         .task(id: scenePhase) {
-            if scenePhase == .active { await model.runFeeds() }
+            // Free while the app is on screen: iOS only counts the refreshes a widget asks for by itself.
+            if scenePhase == .active { WidgetCenter.shared.reloadAllTimelines(); await model.runFeeds() }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { model.lineAlerts.schedule() } }
     }

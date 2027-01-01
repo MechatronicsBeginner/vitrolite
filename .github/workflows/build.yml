@@ -39,7 +39,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
-        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f surface.json && test -f timetable.json && test -f trips.json
+        run: >-
+          cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f surface.json && test -f timetable.json && test -f trips.json &&
+          cd PlugIns/VitroliteWidget.appex && test -f network.json && test -f timetable.json && test -f PrivacyInfo.xcprivacy && test -d Metadata.appintents
       - name: Check iOS will allow background checks
         run: |
           PLIST=build/Build/Products/Release-iphoneos/Vitrolite.app/Info.plist
@@ -71,6 +73,7 @@ jobs:
           for look in light dark large; do
             [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
             [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large
+            photo "$look-widgets" 20 -widgets YES
             for tab in map arrivals plan explore saved; do photo "$look-$tab" 12 -tab $tab; done
             # Saved settings are JSON data. This one turns on trains, streetcars and buses.
             photo "$look-vehicles-near" 15 -tab map -around Spadina -metres 700 -layers '<7b22747261696e73223a747275652c2273747265657463617273223a747275652c226275736573223a747275652c2262696b6573223a66616c73657d>'
@@ -97,6 +100,8 @@ jobs:
             photo "$look-alerts-badge" 12 -tab explore -alertWatch "$WATCH" -alertMemory '<7b22656e7472696573223a7b7d7d>'
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
+          xcrun simctl ui "$PHONE" content_size large
+          for case in scheduled closed expired loading; do photo "widgets-$case" 20 -widgets YES -widgetCase $case; done
           # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
           photo try-alerts 25 -tab explore -tryAlerts YES # not the Saved tab, where seeing the alert removes its notification
           [[ try-alerts == *"$ONLY"* ]] || exit 0

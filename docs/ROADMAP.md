@@ -7,7 +7,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 1 | First build on the phone | S | builds on a Mac; install needs an Apple Developer account |
 | 2 | Check the estimator against reality | M | recorder and replay built; first rush-hour recording due 4 January 2027 |
 | 3 | Live elevator outages | S | checked in the simulator against a real outage |
-| 4 | Home Screen widget | M | |
+| 4 | Home Screen widget | M | built; refresh timing and the Lock Screen need a phone |
 | 5 | Ride-along with "get off next stop" | M | |
 | 6 | Timetable data pipeline | M | built and updates itself, buses and streetcars included; load time on a phone waits for TestFlight |
 | 7 | Bus and streetcar trip planning | L | ready to start: the trips are in `trips.json`, read by `TripTable.swift` |
@@ -76,6 +76,13 @@ station's elevators: the TTC's wording alone does not say whether another one co
 - The station is chosen in the widget's own settings. That avoids needing an App Group.
 - Shows arrival clock times, not "3 min", because iOS decides when a widget refreshes and a countdown would go stale.
 - Shows the time it was last updated.
+
+Built 1 January 2027: small, medium, the Lock Screen rectangle, and the line above the clock. No circle, which has no room to
+say which way a train goes. Each widget has its own station or single direction, and its own colour-blind safe switch.
+- It asks the TTC about every 15 minutes, if iOS allows. In between it drops trains as they pass. When a line's live times run out, or are
+  30 minutes old, that line changes to the timetable, marked as scheduled. After that it says it is out of date.
+- Live clock times are the TTC's whole minutes plus half a minute, so they can be off by a minute even when the TTC is right.
+- Left, on a phone: how often iOS really refreshes it, and the Lock Screen, StandBy and tinted looks.
 
 ## 5. Ride-along
 - Start from a planned trip: current step, next stop, stops left.

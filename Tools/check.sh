@@ -32,14 +32,22 @@ fi
 
 cd "$ROOT"
 OUT=/tmp/vitrolite-check; mkdir -p $OUT/mod; rm -rf $OUT/src; mkdir -p $OUT/src
-for m in CoreLocation UIKit MapKit SwiftUI UserNotifications BackgroundTasks; do
+for m in CoreLocation UIKit MapKit SwiftUI AppIntents WidgetKit UserNotifications BackgroundTasks; do
   f=Tools/AppleStubs/$m.swift
   [ $OUT/mod/$m.swiftmodule -nt $f ] || swiftc -emit-module -parse-as-library -swift-version 5 -module-name $m $f -I $OUT/mod -o $OUT/mod/$m.swiftmodule
 done
-cp -r Vitrolite/{App,Map,Screens,Core} $OUT/src/
+cp -r Vitrolite/{App,Map,Screens,Core,Widget} VitroliteWidget $OUT/src/
 sed -i 's/@objc dynamic //; s/@objc //; s/#selector(\([a-z]*\))/Selector("\1")/' $OUT/src/Map/*.swift
-if swiftc -typecheck -swift-version 5 -I $OUT/mod $OUT/src/*/*.swift 2>$OUT/types.log; then echo "types: ok"; else
-  { grep -E "^/.*error:" $OUT/types.log || tail -5 $OUT/types.log; } | sed "s#$OUT/src/#Vitrolite/#" | sort -u | head -25; echo "types: FAILED"; exit 1; fi
+# The widget is built from its own folder, Core, and the two files project.pbxproj shares with it.
+typecheck() { # log file, sources
+  local log="$1"; shift
+  swiftc -typecheck -parse-as-library -swift-version 5 -I $OUT/mod "$@" 2>"$log" && return
+  { grep -E "^/.*error:" "$log" || tail -5 "$log"; } | sed "s#$OUT/src/#Vitrolite/#; s#Vitrolite/VitroliteWidget#VitroliteWidget#" | sort -u | head -25; return 1
+}
+typecheck $OUT/types.log $OUT/src/{App,Map,Screens,Core,Widget}/*.swift & APP=$!
+typecheck $OUT/widget.log $OUT/src/VitroliteWidget/*.swift $OUT/src/Core/*.swift $OUT/src/App/Palette.swift $OUT/src/Widget/BoardView.swift & WIDGET=$!
+OK=1; wait $APP || OK=0; wait $WIDGET || OK=0
+if [ $OK = 1 ]; then echo "types: ok"; else echo "types: FAILED"; exit 1; fi
 [ "${1:-}" = types ] && exit 0
 if swift test --scratch-path $OUT/build >$OUT/test.log 2>&1; then grep "Executed" $OUT/test.log | tail -1 | xargs echo "tests:"; else
   { grep -E "error:" $OUT/test.log || tail -5 $OUT/test.log; } | sort -u | head -25; echo "tests: FAILED"; exit 1; fi

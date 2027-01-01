@@ -8,21 +8,6 @@ func repeating(every seconds: Double, _ work: @MainActor @Sendable () async -> V
     }
 }
 
-enum Clock {
-    private static let toronto: Date.FormatStyle = {
-        var style = Date.FormatStyle(date: .omitted, time: .shortened)
-        style.timeZone = TimeZone(identifier: "America/Toronto") ?? .current
-        return style
-    }()
-    static func text(_ date: Date) -> String { date.formatted(toronto) }
-    /// Such as "February 13, 2027".
-    static func day(_ date: Date) -> String {
-        var style = Date.FormatStyle(date: .long, time: .omitted)
-        style.timeZone = toronto.timeZone
-        return date.formatted(style)
-    }
-}
-
 func minutesText(_ minutes: Int) -> String { minutes < 1 ? "Due" : "\(minutes) min" }
 
 func distanceText(_ metres: Double) -> String {
