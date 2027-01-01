@@ -10,12 +10,13 @@
 ## Map (lines)
 | File | Holds |
 | --- | --- |
-| Core/Network.swift (174) | stations, lines, patterns, stops, step-free list, geometry |
+| Core/Network.swift (190) | stations, lines, patterns, stops, step-free list, geometry |
 | Core/Trains.swift (91) | position estimator and tracker |
 | Core/Planner.swift (100) | trip planner (Dijkstra, rapid transit only) |
-| Core/Feeds.swift (214), Protobuf.swift (64) | GTFS-Realtime decoding |
+| Core/StopNumbers.swift (63) | which of the TTC's two sets of stop IDs the arrivals feed uses |
+| Core/Feeds.swift (212), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
-| Core/TransitClient.swift (249) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/Places.swift (61) | Explore entries |
 | Core/Colours.swift (43) | line colours and the contrast sum |
@@ -56,4 +57,5 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - "4 min" means 4.0 to 4.99. The estimator uses 4.5.
 - Step-free trips may ride through a station without elevators. Only boarding, leaving and changing need them.
 - An accessibility alert's platform IDs can include the wrong station. Use `network.stations(for:)`, never the title text.
+- A stop's `id` is its pole number, not the feed's ID. Use `feedID(_:)` with the set `StopNumbers` found, or another stop's times appear.
 - Resources/stops.json is 640 KB. Query it with a one-line script; do not read it.

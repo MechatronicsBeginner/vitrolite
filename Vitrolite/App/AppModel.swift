@@ -88,12 +88,12 @@ final class AppModel {
         self.network = network
         self.stops = stops
         self.routeNames = routeNames
-        client = TransitClient(network: network)
+        client = TransitClient(network: network, stops: stops)
         planner = TripPlanner(network: network)
         func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
         layers = Store.load("layers") ?? MapLayers()
         savedStations = (Store.load("stations") ?? ["Union", "Bloor-Yonge", "St George"]).filter { network.stations[$0] != nil }
-        savedStops = Store.load("stops") ?? []
+        savedStops = Stop.refresh(Store.load("stops") ?? [], from: stops)
         line = Store.load("line") ?? .one
         origin = known(Store.load("origin") ?? "Union", or: "Union")
         destination = known(Store.load("destination") ?? "Aga Khan Park & Museum", or: "Kennedy")

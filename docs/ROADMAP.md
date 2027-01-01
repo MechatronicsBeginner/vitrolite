@@ -16,7 +16,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 10 | Fares | S | needs 7 or 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
-| 13 | Follow the TTC's new stop IDs | S | urgent: the new timetable starts 3 January 2027 |
+| 13 | Follow the TTC's new stop IDs | S | built; what the live feed does can only be seen from 3 January 2027 |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -115,8 +115,9 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 
 ## 13. Follow the TTC's new stop IDs
 Background in FEEDS.md. Wrong times at the right stop would look live and break the "real data only" rule.
-- `stops.json` rebuilt from the City's file, keeping the old ID beside the new one. Compared by pole number on 1 January 2027, the
-  app lacks 896 stops, and 182 of its 9,109 are gone.
-- The app works out which IDs the live feed is using by comparing vehicles' positions with the stops they report. If neither
-  set fits, stop pages say so and show no times.
+- `stops.json` rebuilt from the City's file, keeping the old ID beside the new one. On 1 January 2027 that added 299
+  stops and dropped 184.
+- The app works out which IDs the live feed is using from the distance between each trip's stops. If neither set fits, stop
+  pages say so and show no times.
 - Saved stops survive the change, matched by pole number.
+- Checked against the live feed on or after 3 January 2027, and the result recorded in FEEDS.md.

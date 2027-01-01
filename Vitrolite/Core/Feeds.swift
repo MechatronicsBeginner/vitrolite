@@ -77,13 +77,11 @@ enum GTFSRealtime {
         return list
     }
 
-    /// Predicted arrivals, grouped by stop ID and sorted by time.
-    static func arrivals(_ data: Data) throws -> [String: [Arrival]] {
-        var stops: [String: [Arrival]] = [:]
-        try trips(data) { route, vehicle, calls in
-            for call in calls { stops[call.stop, default: []].append(Arrival(route: route, time: call.time, vehicle: vehicle)) }
-        }
-        return stops.mapValues { $0.sorted { $0.time < $1.time } }
+    /// Predicted bus and streetcar trips. `StopNumbers` turns them into arrivals at a stop.
+    static func surfaceTrips(_ data: Data) throws -> [SurfaceTrip] {
+        var list: [SurfaceTrip] = []
+        try trips(data) { list.append(SurfaceTrip(route: $0, vehicle: $1, calls: $2)) }
+        return list
     }
 
     /// Predicted subway and LRT times by platform, and the time the TTC made them.

@@ -12,12 +12,14 @@ struct BikeStation: Identifiable, Hashable, Sendable {
 }
 
 enum TransitError: LocalizedError {
-    case server(String, Int), refused, noAnswer
+    case server(String, Int), refused, noAnswer, stopNumbersUnclear, stopNotCovered
     var errorDescription: String? {
         switch self {
         case .server(let host, let code): "\(host) answered with error \(code)."
         case .refused: "The TTC is refusing requests for the moment."
         case .noAnswer: "The TTC subway feed is not answering."
+        case .stopNumbersUnclear: "The TTC is changing its stop numbers, and the app cannot tell which ones its live times use. Wrong times would be worse than none."
+        case .stopNotCovered: "The TTC's live times do not include this stop."
         }
     }
 }
@@ -85,24 +87,27 @@ final class TransitClient: Sendable {
     typealias Fetch = @Sendable (URL) async throws -> Data
 
     private let network: TransitNetwork
+    private let stopNumbers: StopNumbers
     private let fetch: Fetch
     private let platforms = BatchCache<[Int]>(life: 15, size: 40)
-    private let trips = ShortCache<[String: [Arrival]]>(life: 25)
+    private let trips = ShortCache<StopTimes>(life: 25)
     private let bikeInfo = ShortCache<Data>(life: 3600)
     private let cooldown: Cooldown
     private let status: SubwaySourceStatus
     private let backup: SubwayBackup
 
     /// - Parameters:
+    ///   - stops: bus and streetcar stops. Without them there are no arrivals.
     ///   - cooldown: seconds to wait after the TTC refuses a request.
     ///   - rest: seconds to go straight to the backup after the usual subway source fails.
     ///   - retry: seconds between tries when the backup answers with no trains.
-    init(network: TransitNetwork, cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
+    init(network: TransitNetwork, stops: [Stop] = [], cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
          fetch: @escaping Fetch = TransitClient.live) {
         self.cooldown = Cooldown(length: cooldown)
         status = SubwaySourceStatus(rest: rest)
         backup = SubwayBackup(pause: retry) { try await fetch(Self.feedAddress("trips/subway")) }
         self.network = network
+        stopNumbers = StopNumbers(stops)
         self.fetch = fetch
     }
 
@@ -212,8 +217,10 @@ final class TransitClient: Sendable {
     func alerts(now: Date = Date()) async throws -> [ServiceAlert] { try GTFSRealtime.alerts(try await feed("alerts/all"), now: now) }
 
     func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
-        let all = try await trips.value("trips") { [self] in try GTFSRealtime.arrivals(try await feed("trips/update")) }
-        return (all[stop.id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
+        let all = try await trips.value("trips") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
+        guard let ids = all.ids else { throw TransitError.stopNumbersUnclear }
+        guard stopNumbers.knows(stop, in: ids), let id = stop.feedID(ids) else { throw TransitError.stopNotCovered }
+        return (all.byStop[id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
     }
 
     private func feed(_ path: String) async throws -> Data { try await fetch(Self.feedAddress(path)) }

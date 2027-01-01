@@ -50,5 +50,5 @@ if __name__ == "__main__":
     with zipfile.ZipFile(sys.argv[1]).open("stops.txt") as f:
         stops = list(csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")))
     rows = rebuild(stops, json.loads(out.read_text()), {p for v in patterns for p in v["stops"]})
-    out.write_text(json.dumps(rows, separators=(",", ":"), ensure_ascii=False) + "\n")
+    out.write_text("[\n" + ",\n".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) for r in rows) + "\n]\n")
     print("wrote", out.stat().st_size, "bytes")
