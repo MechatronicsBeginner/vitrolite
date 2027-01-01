@@ -109,9 +109,9 @@ struct PlanScreen: View {
         message = "Checking the next trains at \(from)."
         let answers = await model.client.departures(at: from)
         guard !Task.isCancelled else { return }
-        var waits: [String: Double]?
+        var waits: [String: Double]?, averaged: Set<String> = []
         if answers.values.contains(where: { $0 != nil }) {
-            waits = answers.compactMapValues { times in times?.first.map { Double($0) } }
+            (waits, averaged) = model.planner.firstWaits(answers)
             guard waits?.isEmpty == false else {
                 message = "No trains are predicted at \(from) right now. Service may have ended, or the station may be closed. Night buses follow many of the same streets."
                 return
@@ -120,5 +120,8 @@ struct PlanScreen: View {
         leaving = Date()
         options = model.planner.options(from: from, to: to, stepFree: stepFree, firstWait: waits).enumerated().map { Option(id: $0.offset, label: $0.element.label, trip: $0.element.trip) }
         message = options.isEmpty ? "No trip was found between these stations right now." : waits == nil ? "Live times are not answering, so the first wait is an average." : nil
+        if message == nil, options.contains(where: { averaged.contains($0.trip.legs[0].pattern.id) }) {
+            message = "Live times are missing for part of this station, so some first waits are an average."
+        }
     }
 }

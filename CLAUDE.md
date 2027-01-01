@@ -12,9 +12,10 @@
 | --- | --- |
 | Core/Network.swift (171) | stations, lines, patterns, stops, step-free list, geometry |
 | Core/Trains.swift (91) | position estimator and tracker |
-| Core/Planner.swift (84) | trip planner (Dijkstra, rapid transit only) |
-| Core/Feeds.swift (188), Protobuf.swift (64) | GTFS-Realtime decoding |
-| Core/TransitClient.swift (215) | every network request, with a short cache |
+| Core/Planner.swift (98) | trip planner (Dijkstra, rapid transit only) |
+| Core/Feeds.swift (207), Protobuf.swift (64) | GTFS-Realtime decoding |
+| Core/TransitClient.swift (249) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/Places.swift (61) | Explore entries |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (257) | all app state, polling, saved settings, navigation |

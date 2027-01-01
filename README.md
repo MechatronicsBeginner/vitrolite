@@ -52,7 +52,7 @@ With a Mac: open `Vitrolite.xcodeproj` in Xcode 16 or newer, pick your team, pre
 
 | Shown | Source | |
 | --- | --- | --- |
-| Subway and LRT arrivals | `ntas.ttc.ca` | the TTC's own predictions |
+| Subway and LRT arrivals | `ntas.ttc.ca`, then `gtfsrt.ttc.ca` if it fails | the TTC's own predictions; the second has gaps, and the app says when it is in use |
 | Subway and LRT positions | worked out from those arrivals | **estimated** |
 | Buses, streetcars, stop arrivals, alerts | `gtfsrt.ttc.ca` | GPS and TTC predictions |
 | Bikes | Bike Share Toronto GBFS | real counts |

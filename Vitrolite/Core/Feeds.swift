@@ -78,8 +78,31 @@ enum GTFSRealtime {
     /// Predicted arrivals, grouped by stop ID and sorted by time.
     static func arrivals(_ data: Data) throws -> [String: [Arrival]] {
         var stops: [String: [Arrival]] = [:]
+        try trips(data) { route, vehicle, calls in
+            for call in calls { stops[call.stop, default: []].append(Arrival(route: route, time: call.time, vehicle: vehicle)) }
+        }
+        return stops.mapValues { $0.sorted { $0.time < $1.time } }
+    }
+
+    /// Predicted subway and LRT times by platform, and the time the TTC made them.
+    struct Subway: Sendable { var made: Date, times: [String: [Date]] }
+
+    /// Past times are dropped, because a line can be stuck on an old day. Some trains list a platform twice; the first time counts.
+    static func subway(_ data: Data, now: Date) throws -> Subway {
+        var made = 0, times: [String: [Date]] = [:]
+        try ProtobufMessage(data).forEach { field, value in
+            if field == 1 { try value.message?.forEach { f, v in if f == 3 { made = v.int } } }
+        }
+        try trips(data) { _, _, calls in
+            let ahead = calls.filter { $0.time > now.addingTimeInterval(-30) }.map { ($0.stop, $0.time) }
+            for (stop, time) in Dictionary(ahead, uniquingKeysWith: min) { times[stop, default: []].append(time) }
+        }
+        return Subway(made: Date(timeIntervalSince1970: Double(made)), times: times.mapValues { $0.sorted() })
+    }
+
+    private static func trips(_ data: Data, _ each: (_ route: String, _ vehicle: String, _ calls: [(stop: String, time: Date)]) -> Void) throws {
         try entities(data, field: 3) { entity, _ in
-            var route = "", vehicle = "", calls: [(stop: String, time: Int)] = []
+            var route = "", vehicle = "", calls: [(stop: String, time: Date)] = []
             try entity.forEach { field, value in
                 switch field {
                 case 1: route = try trip(value).route
@@ -97,16 +120,12 @@ enum GTFSRealtime {
                     }
                     let when = arrival != 0 ? arrival : departure
                     // 1 is a skipped stop, 2 means no data.
-                    if !stop.isEmpty, when != 0, relationship != 1, relationship != 2 { calls.append((stop, when)) }
+                    if !stop.isEmpty, when != 0, relationship != 1, relationship != 2 { calls.append((stop, Date(timeIntervalSince1970: Double(when)))) }
                 default: break
                 }
             }
-            for call in calls {
-                stops[call.stop, default: []].append(
-                    Arrival(route: route, time: Date(timeIntervalSince1970: Double(call.time)), vehicle: vehicle))
-            }
+            each(route, vehicle, calls)
         }
-        return stops.mapValues { $0.sorted { $0.time < $1.time } }
     }
 
     /// Alerts in effect at `now`, in English where there is a choice.

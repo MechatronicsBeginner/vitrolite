@@ -43,13 +43,15 @@ struct MapScreen: View {
     @ViewBuilder private var notice: some View {
         if let problem = model.problems[.trains] {
             pill("Train times are not updating. \(problem)", "wifi.exclamationmark")
-        } else if model.trainsLoaded, model.allTrains.isEmpty {
+        } else if model.trainsLoaded, model.allTrains.isEmpty, !model.onBackup {
             pill("No trains are running right now", "moon.zzz")
         } else if let trip = model.shownTrip {
             Button { model.shownTrip = nil } label: {
                 pill("\(trip.legs.first?.from ?? "") to \(trip.legs.last?.to ?? "")", "xmark.circle.fill")
             }
             .accessibilityHint("Hides the trip")
+        } else if model.onBackup, model.layers.trains {
+            pill(BackupNote.text, BackupNote.icon)
         }
     }
 

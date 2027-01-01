@@ -15,6 +15,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 9 | Alerts for your lines | M | |
 | 10 | Fares | S | needs 7 or 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
+| 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -88,6 +89,14 @@ Every screen follows the Human Interface Guidelines. The standing rules are in C
 - Readable in light, dark and very large text, shown by simulator screenshots.
 - Left for a real phone: VoiceOver, Reduce Motion, tap comfort, and Increase Contrast.
 - Left for a Mac: a layered Liquid Glass icon, which needs Apple's Icon Composer. Flat dark and tinted icons are in.
+
+## 12. Official feed as subway backup
+The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
+- When `ntas` fails, times and trains come from the official feed, and the screen says some may be missing.
+- Empty, old or stuck answers never show as live times or as "no trains".
+- The app returns to `ntas` by itself.
+- Both seem to share one TTC system, so this covers an `ntas` outage, not a wider one. The timetable covers that.
+- Checked on a weekday: gaps and agreement measured again, and recorded in FEEDS.md.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

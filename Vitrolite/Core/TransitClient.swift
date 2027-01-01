@@ -90,9 +90,18 @@ final class TransitClient: Sendable {
     private let trips = ShortCache<[String: [Arrival]]>(life: 25)
     private let bikeInfo = ShortCache<Data>(life: 3600)
     private let cooldown: Cooldown
+    private let status: SubwaySourceStatus
+    private let backup: SubwayBackup
 
-    init(network: TransitNetwork, cooldown: TimeInterval = 15, fetch: @escaping Fetch = TransitClient.live) {
+    /// - Parameters:
+    ///   - cooldown: seconds to wait after the TTC refuses a request.
+    ///   - rest: seconds to go straight to the backup after the usual subway source fails.
+    ///   - retry: seconds between tries when the backup answers with no trains.
+    init(network: TransitNetwork, cooldown: TimeInterval = 15, rest: TimeInterval = 30, retry: TimeInterval = 2,
+         fetch: @escaping Fetch = TransitClient.live) {
         self.cooldown = Cooldown(length: cooldown)
+        status = SubwaySourceStatus(rest: rest)
+        backup = SubwayBackup(pause: retry) { try await fetch(Self.feedAddress("trips/subway")) }
         self.network = network
         self.fetch = fetch
     }
@@ -112,22 +121,46 @@ final class TransitClient: Sendable {
 
     // MARK: Subway and LRT
 
-    /// Minutes to the next trains by platform. One request covers up to 40 platforms, and a platform
-    /// the TTC leaves out of its answer is missing here too.
+    /// True while some of the times on screen may have come from the backup, which has gaps.
+    var showsBackupTimes: Bool { get async { await status.showsBackup } }
+
+    /// Minutes to the next trains by platform, from the first live source that answers. To add a source, try it here.
+    /// It must leave out a platform it knows nothing about: an empty list means "no trains".
     private func load(platforms ids: [String]) async throws -> [String: [Int]] {
+        var problem: (any Error)?
+        if await !status.mainIsResting {
+            do { return try await mainTimes(ids) } catch {
+                problem = error
+                await status.mainFailed()
+            }
+        }
+        if let times = try? await backup.minutes(at: ids) {
+            await status.backupAnswered()
+            return times
+        }
+        // Nothing else is left, so the usual source gets another chance: after the pause it asked for, or at once if it was skipped.
+        if let problem, !Self.isRefusal(problem) { throw problem }
+        do {
+            try await cooldown.wait()
+            return try await mainTimes(ids)
+        } catch { throw Self.isRefusal(error) ? TransitError.refused : error }
+    }
+
+    /// The usual source. One request covers up to 40 platforms, and a platform the TTC leaves out of its answer is missing here too.
+    private func mainTimes(_ ids: [String]) async throws -> [String: [Int]] {
         struct Entry: Decodable { let stopCode: String; let nextTrains: String? }
-        let data = try await politely(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/" + ids.joined(separator: "%7C"))!)
+        let data: Data
+        do { data = try await fetch(URL(string: "https://ntas.ttc.ca/api/ntas/get-next-train-time/" + ids.joined(separator: "%7C"))!) } catch {
+            if Self.isRefusal(error) { await cooldown.refused() }
+            throw error
+        }
         let rows = try JSONDecoder().decode([Entry].self, from: data)
+        if rows.isEmpty { throw TransitError.noAnswer }
         return Dictionary(rows.map { ($0.stopCode, $0.nextTrains.map(TrainEstimator.parse) ?? []) }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// One more try after a refusal, once the pause is over.
-    private func politely(_ url: URL) async throws -> Data {
-        for _ in 0..<2 {
-            try await cooldown.wait()
-            do { return try await fetch(url) } catch TransitError.server(_, let code) where code == 403 || code == 429 { await cooldown.refused() }
-        }
-        throw TransitError.refused
+    private static func isRefusal(_ error: any Error) -> Bool {
+        if case TransitError.server(_, let code) = error { code == 403 || code == 429 } else { false }
     }
 
     /// Next trains at a station by pattern ID. A nil value means that platform did not answer.
@@ -183,7 +216,8 @@ final class TransitClient: Sendable {
         return (all[stop.id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }
     }
 
-    private func feed(_ path: String) async throws -> Data { try await fetch(URL(string: "https://gtfsrt.ttc.ca/\(path)?format=binary")!) }
+    private func feed(_ path: String) async throws -> Data { try await fetch(Self.feedAddress(path)) }
+    private static func feedAddress(_ path: String) -> URL { URL(string: "https://gtfsrt.ttc.ca/\(path)?format=binary")! }
 
     // MARK: Bike Share
 
