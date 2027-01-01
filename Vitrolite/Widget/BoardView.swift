@@ -44,8 +44,8 @@ struct BoardView: View {
             footer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        // A widget cannot grow, so the very largest sizes would only cut the times off.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // A widget cannot grow, so text larger than this would only push rows or times out of it.
+        .dynamicTypeSize(...(board.rows.count > 1 ? DynamicTypeSize.xLarge : .xxxLarge))
     }
 
     /// One direction: the next time as large as it can be.
@@ -142,7 +142,7 @@ struct BoardView: View {
         if isLoading {
             Text("00:00").font(first).redacted(reason: .placeholder)
         } else if let times = row.times, let next = times.first {
-            let others = times.dropFirst().prefix(count - 1).map(Clock.short).joined(separator: ", ")
+            let others = times.dropFirst().prefix(count - 1).map(Clock.short)
             let one = HStack(spacing: 3) {
                 if row.scheduled, isMixed { Image(systemName: "calendar").font(.caption2).foregroundStyle(.secondary) }
                 Text(Clock.short(next)).font(first.weight(.bold)).monospacedDigit().lineLimit(1)
@@ -150,17 +150,27 @@ struct BoardView: View {
             if stacked {
                 VStack(alignment: .leading, spacing: 0) {
                     one
-                    if !others.isEmpty { Text("then \(others)").font(rest).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
+                    if !others.isEmpty { later(others, "then ", rest) }
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    one
-                    if !others.isEmpty { Text(others).font(rest).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
+                    one.fixedSize()
+                    if !others.isEmpty { later(others, "", rest) }
                 }
             }
         } else {
             Text(emptyText(row)).font(rest).foregroundStyle(.secondary).lineLimit(1)
         }
+    }
+
+    /// As many later times as fit whole. "11:4…" would be worse than nothing.
+    private func later(_ times: [String], _ start: String, _ font: Font) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(start + times.joined(separator: ", "))
+            Text(start + times[0])
+            Text("")
+        }
+        .font(font).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
     }
 
     /// The number is always there. In one colour a filled circle would hide it, so it gets a ring instead.
@@ -175,7 +185,7 @@ struct BoardView: View {
 
     private var isMixed: Bool { if case .live(_, mixed: true) = board.note { true } else { false } }
 
-    private func emptyText(_ row: StationBoard.Row) -> String { row.times == nil ? "No answer" : "None due" }
+    private func emptyText(_ row: StationBoard.Row) -> String { row.times != nil ? "None due" : row.scheduled ? "No live times" : "No answer" }
 
     private var icon: String? {
         switch board.note {

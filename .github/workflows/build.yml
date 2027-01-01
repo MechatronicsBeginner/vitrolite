@@ -87,7 +87,7 @@ jobs:
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
           xcrun simctl ui "$PHONE" content_size large
-          for case in scheduled expired loading; do photo "widgets-$case" 20 -widgets YES -widgetCase $case; done
+          for case in scheduled closed expired loading; do photo "widgets-$case" 20 -widgets YES -widgetCase $case; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: Vitrolite, path: "screens\n*.log", if-no-files-found: ignore, retention-days: 7 }

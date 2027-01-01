@@ -60,6 +60,7 @@ public struct Spacer: Prim { public init(minLength: CGFloat? = nil) {} }; public
 public struct HStack<C: View>: Prim { public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) {} }
 public struct VStack<C: View>: Prim { public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> C) {} }
 public struct ZStack<C: View>: Prim { public init(alignment: Alignment = .center, @ViewBuilder content: () -> C) {} }
+public struct ViewThatFits<C: View>: Prim { public init(in axes: Axis.Set = [.horizontal, .vertical], @ViewBuilder content: () -> C) {} }
 public struct Group<C: View>: Prim { public init(@ViewBuilder content: () -> C) {} }
 public struct ScrollView<C: View>: Prim { public init(_ axes: Axis.Set = .vertical, @ViewBuilder content: () -> C) {} }
 public enum Axis { public struct Set: OptionSet { public init(rawValue: Int) { self.rawValue = rawValue }; public let rawValue: Int; public static let horizontal = Set(rawValue: 1), vertical = Set(rawValue: 2) } }

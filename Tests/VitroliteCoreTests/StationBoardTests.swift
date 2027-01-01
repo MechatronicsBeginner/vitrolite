@@ -46,6 +46,8 @@ final class StationBoardTests: XCTestCase {
         let (boards, _) = make("Finch West", ["1:0": [2, 7, 12], "1:1": [4, 9, 15], "6:0": nil, "6:1": nil], stopped: [.six], timetable: timetable, at: monday)
         XCTAssertEqual(boards[0].note, .live(gaps: false, mixed: true))
         XCTAssertEqual(Dictionary(grouping: boards[0].rows, by: \.line).mapValues { $0.map(\.scheduled) }, [.one: [false, false], .six: [true]])
+        let unknown = make("Finch West", ["1:0": [2], "1:1": [4]], stopped: [.six], timetable: nil, at: monday).boards[0]
+        XCTAssertEqual(unknown.note, .live(gaps: false, mixed: false), "no scheduled time to explain")
         // Even if something still answers for it.
         let alone = make("Humber College", ["6:0": [3]], stopped: [.six], timetable: timetable, at: monday).boards[0]
         XCTAssertEqual(alone.note, .scheduled)

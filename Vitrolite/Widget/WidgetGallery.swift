@@ -28,7 +28,10 @@ struct WidgetGallery: View {
                 guard let choice = BoardChoice(id: id, in: loader.network) else { continue }
                 let timeline = await loader.timeline(choice).boards
                 boards[id] = switch situation {
-                case "scheduled": timeline.first { $0.note == .scheduled }
+                case "scheduled", "closed":
+                    // The timetable alone, at a busy and at a quiet moment.
+                    StationBoard.timeline(choice, in: loader.network, answers: [:], stopped: [], onBackup: false, timetable: await loader.timetable(),
+                                          now: ISO8601DateFormatter().date(from: situation == "closed" ? "2027-01-05T03:00:00-05:00" : "2027-01-05T08:30:00-05:00")!).boards.first
                 case "expired": timeline.last
                 case "loading": StationBoard.loading(choice, in: loader.network, at: Date())
                 default: timeline.first
