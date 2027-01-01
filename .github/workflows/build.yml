@@ -33,7 +33,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
       - name: Check the data files are inside
-        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json
+        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json && test -f timetable.json
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
@@ -59,6 +59,8 @@ jobs:
             [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large
             for tab in map arrivals plan explore saved; do photo "$look-$tab" 12 -tab $tab; done
             photo "$look-station" 12 -tab map -station Union
+            photo "$look-scheduled-station" 12 -tab map -station Spadina -scheduledAt 2027-01-04T08:30:00-05:00
+            photo "$look-scheduled-line" 12 -tab arrivals -scheduledAt 2027-01-04T08:30:00-05:00
           done
       - uses: actions/upload-artifact@v4
         if: always()

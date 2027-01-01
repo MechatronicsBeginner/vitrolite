@@ -7,3 +7,4 @@ screens/
 *.ipa
 *.log
 xcuserdata/
+__pycache__/

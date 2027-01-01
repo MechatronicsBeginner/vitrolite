@@ -44,6 +44,7 @@ final class AppModel {
     let network: TransitNetwork
     let stops: [Stop]
     let routeNames: [String: String]
+    let timetable: Timetable?
     let client: TransitClient
     let planner: TripPlanner
 
@@ -80,12 +81,25 @@ final class AppModel {
     var palette: LinePalette { didSet { Store.save(palette, "palette") } }
 
     private let finder = LocationFinder()
+    #if DEBUG
+    private let pretendNow: Date?
+    #endif
 
-    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String]) {
+    private init(network: TransitNetwork, stops: [Stop], routeNames: [String: String], timetable: Timetable?) {
         self.network = network
         self.stops = stops
         self.routeNames = routeNames
+        self.timetable = timetable
+        #if DEBUG
+        // "-scheduledAt 2027-01-04T08:30:00-05:00" photographs the timetable fallback: no live trains, and times from that moment.
+        pretendNow = UserDefaults.standard.string(forKey: "scheduledAt").flatMap { ISO8601DateFormatter().date(from: $0) }
+        client = pretendNow == nil ? TransitClient(network: network) : TransitClient(network: network) { url in
+            if url.host == "ntas.ttc.ca" || url.path.hasPrefix("/trips/subway") { throw URLError(.cannotConnectToHost) }
+            return try await TransitClient.live(url)
+        }
+        #else
         client = TransitClient(network: network)
+        #endif
         planner = TripPlanner(network: network)
         func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
         layers = Store.load("layers") ?? MapLayers()
@@ -101,15 +115,16 @@ final class AppModel {
     }
 
     static func load() async throws -> AppModel {
-        let (network, stops, routes) = try await Task.detached(priority: .userInitiated) {
+        let (network, stops, routes, timetable) = try await Task.detached(priority: .userInitiated) {
             func file(_ name: String) throws -> Data {
                 guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw CocoaError(.fileNoSuchFile) }
                 return try Data(contentsOf: url)
             }
             return (try TransitNetwork(json: file("network")), try Stop.load(json: file("stops")),
-                    try JSONDecoder().decode([String: String].self, from: file("routes")))
+                    try JSONDecoder().decode([String: String].self, from: file("routes")),
+                    try? JSONDecoder().decode(Timetable.self, from: file("timetable"))) // the app still works without it
         }.value
-        return AppModel(network: network, stops: stops, routeNames: routes)
+        return AppModel(network: network, stops: stops, routeNames: routes, timetable: timetable)
     }
 
     // MARK: Live feeds
@@ -185,6 +200,20 @@ final class AppModel {
 
     func trains(on pattern: Pattern) -> [Train] { trackers[pattern.id]?.trains ?? [] }
     var allTrains: [Train] { network.patterns.flatMap(trains) }
+
+    /// The timetable's next trains by key, or nil while anything live is still answering.
+    func scheduled<Key: Hashable>(insteadOf answers: [Key: [Int]?], _ place: (Key) -> (pattern: String, index: Int)?) -> [Key: [Date]]? {
+        guard Timetable.standsIn(for: answers.values) else { return nil }
+        var now = Date()
+        #if DEBUG
+        now = pretendNow ?? now
+        #endif
+        var times: [Key: [Date]] = [:]
+        for key in answers.keys {
+            if let place = place(key) { times[key] = timetable?.departures(place.pattern, at: place.index, after: now) }
+        }
+        return times
+    }
 
     // MARK: Actions
 

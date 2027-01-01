@@ -16,6 +16,7 @@
 | Core/Feeds.swift (188), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/TransitClient.swift (215) | every network request, with a short cache |
 | Core/Places.swift (61) | Explore entries |
+| Core/Timetable.swift (80) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/Colours.swift (43) | line colours and the contrast sum |
 | App/AppModel.swift (257) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |

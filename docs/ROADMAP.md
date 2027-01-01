@@ -9,7 +9,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 3 | Live elevator outages | S | |
 | 4 | Home Screen widget | M | |
 | 5 | Ride-along with "get off next stop" | M | |
-| 6 | Timetable data pipeline | M | |
+| 6 | Timetable data pipeline | M | subway fallback built; load time on a phone, buses and the other files remain |
 | 7 | Bus and streetcar trip planning | L | needs 6 |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
 | 9 | Alerts for your lines | M | |
@@ -57,7 +57,12 @@ Everything about scheduled buses and streetcars depends on this.
 - A weekly Linux job rebuilds `network.json`, `stops.json`, `routes.json` and the new timetable file from City data,
   and opens a pull request if they changed.
 - Replaces the third-party extracts credited in the README.
-- Subway fallback: when every live subway source fails, station pages show the timetable's next trains, marked
+- Measured 1 January 2027, subway and LRT only: 6,723 trips, 81 KB (27 KB zipped), so it is bundled. Buses and streetcars are
+  not measured yet. Load time on a phone waits for TestFlight.
+- `timetable.yml` rebuilds `timetable.json` every Monday. Still to do: the same for `network.json`, `stops.json` and `routes.json`.
+- A bundled timetable ends when its period does (the first one on 13 February 2027), so an app that is not updated by then
+  has no fallback, and says so. The repo is public now, so the app could download the newest file instead. Not decided.
+- Built. Subway fallback: when every live subway source fails, station pages show the timetable's next trains, marked
   "scheduled, not live". Scheduled times never move trains on the map and never mix with live ones in a list.
   It switches back by itself when live times return. Holidays use the timetable's own exceptions (`calendar_dates.txt`).
 

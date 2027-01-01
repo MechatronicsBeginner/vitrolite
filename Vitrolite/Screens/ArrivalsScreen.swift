@@ -5,6 +5,7 @@ struct ArrivalsScreen: View {
     @Environment(AppModel.self) private var model
     @State private var direction = 0
     @State private var rows: [[Int]?] = []
+    @State private var scheduled: [Int: [Date]]?
     @State private var loaded: String?
     @ScaledMetric private var rowHeight: CGFloat = 62
     @Environment(\.dynamicTypeSize) private var textSize
@@ -40,9 +41,10 @@ struct ArrivalsScreen: View {
                 }
                 .pickerStyle(.segmented)
                 ForEach(model.alerts.filter { $0.affects(model.line) }.prefix(3)) { AlertCard(alert: $0) }
-                if let problem = model.problems[.trains] {
+                if scheduled == nil, let problem = model.problems[.trains] {
                     Label("Train times are not updating. \(problem)", systemImage: "wifi.exclamationmark").font(.subheadline)
                 }
+                if loaded == pattern.id, let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty) }
                 diagram(pattern)
             }
             .padding(16)
@@ -56,7 +58,12 @@ struct ArrivalsScreen: View {
         .task(id: pattern.id) {
             await repeating(every: 20) {
                 let answer = await model.client.board(pattern)
-                if !Task.isCancelled { rows = answer; loaded = pattern.id }
+                guard !Task.isCancelled else { return }
+                rows = answer
+                loaded = pattern.id
+                // The last stop has no departures, so its missing answer means nothing.
+                let boarding = Dictionary(uniqueKeysWithValues: answer.indices.dropLast().map { ($0, answer[$0]) })
+                scheduled = model.scheduled(insteadOf: boarding) { (pattern: pattern.id, index: $0) }
             }
         }
     }
@@ -115,6 +122,8 @@ struct ArrivalsScreen: View {
     @ViewBuilder private func times(_ i: Int, _ pattern: Pattern, _ ready: Bool) -> some View {
         if i == pattern.stations.count - 1 {
             Text("End of line").font(.footnote).foregroundStyle(.secondary)
+        } else if ready, let scheduled {
+            ScheduledTimesView(times: scheduled[i])
         } else if ready, rows.indices.contains(i) {
             TimesView(minutes: rows[i])
         } else {

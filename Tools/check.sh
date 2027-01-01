@@ -41,5 +41,5 @@ sed -i 's/@objc dynamic //; s/@objc //; s/#selector(\([a-z]*\))/Selector("\1")/'
 if swiftc -typecheck -swift-version 5 -I $OUT/mod $OUT/src/*/*.swift 2>$OUT/types.log; then echo "types: ok"; else
   { grep -E "^/.*error:" $OUT/types.log || tail -5 $OUT/types.log; } | sed "s#$OUT/src/#Vitrolite/#" | sort -u | head -25; echo "types: FAILED"; exit 1; fi
 [ "${1:-}" = types ] && exit 0
-if swift test --scratch-path $OUT/build >$OUT/test.log 2>&1; then grep -m1 "Executed" $OUT/test.log | xargs echo "tests:"; else
+if swift test --scratch-path $OUT/build >$OUT/test.log 2>&1; then grep "Executed" $OUT/test.log | tail -1 | xargs echo "tests:"; else
   { grep -E "error:" $OUT/test.log || tail -5 $OUT/test.log; } | sort -u | head -25; echo "tests: FAILED"; exit 1; fi

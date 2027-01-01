@@ -5,7 +5,7 @@
     Tools/timetable.py FILE.zip   rebuild from a copy already here
 The format is described in docs/FEEDS.md. Stops with an error, and writes nothing, if the data looks wrong.
 """
-import csv, io, json, pathlib, sys, tempfile, urllib.request, zipfile
+import csv, datetime, io, json, pathlib, sys, tempfile, urllib.request, zipfile
 from collections import Counter, defaultdict
 
 PACKAGE = "merged-gtfs-ttc-routes-and-schedules"
@@ -88,11 +88,15 @@ def build(path, published):
         print(key, "runs", len(runs[key]), {s: len(t) for s, t in departures[key].items()})
     if unmatched > len(trips) * 0.01 or any(not departures[key] for key in patterns):
         sys.exit("Too much of the timetable does not match network.json.")
-    return {"source": "City of Toronto Open Data, " + PACKAGE, "published": published,
-            "from": min(s["from"] for s in services.values()), "to": max([s["to"] for s in services.values()]),
+    return {"published": published, "from": min(s["from"] for s in services.values()), "to": max(s["to"] for s in services.values()),
             "services": services,
             "patterns": {key: {"runs": list(runs[key]), "trips": {s: [n for t in sorted(d) for n in t] for s, d in sorted(departures[key].items())}}
                          for key in patterns}}
+
+
+def merge(new, old, today):
+    """The City publishes the next timetable before it starts, so the one still running is kept until it ends."""
+    return [p for p in old if p["from"] < new["from"] and p["to"] >= today] + [new]
 
 
 if __name__ == "__main__":
@@ -102,5 +106,9 @@ if __name__ == "__main__":
         file, published = download()
         result = build(file.name, published)
     out = RESOURCES / "timetable.json"
-    out.write_text(json.dumps(result, separators=(",", ":"), sort_keys=True) + "\n")
+    old = json.loads(out.read_text())["periods"] if out.exists() else []
+    today = datetime.date.today() - datetime.timedelta(days=1)  # trains after midnight belong to the day before
+    periods = merge(result, old, today.strftime("%Y%m%d"))
+    print("periods", [(p["from"], p["to"]) for p in periods])
+    out.write_text(json.dumps({"source": "City of Toronto Open Data, " + PACKAGE, "periods": periods}, separators=(",", ":"), sort_keys=True) + "\n")
     print("wrote", out.stat().st_size, "bytes")

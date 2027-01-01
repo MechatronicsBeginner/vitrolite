@@ -118,22 +118,65 @@ struct TimesView: View {
     }
 }
 
-/// Live subway and LRT departures for one station.
+/// "8:42 AM, then 8:47 AM, 8:52 AM". Clock times, so they never look like the live "3 min".
+struct ScheduledTimesView: View {
+    let times: [Date]?
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            if let times, let first = times.first {
+                Text(Clock.text(first)).font(.body.weight(.semibold)).monospacedDigit()
+                if times.count > 1 {
+                    Text("then " + times.dropFirst().map(Clock.text).joined(separator: ", "))
+                        .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                }
+            } else {
+                Text("No answer").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Goes above every list of timetable times.
+struct ScheduledNote: View {
+    /// False when the timetable has nothing for now either.
+    let hasTimes: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(hasTimes ? "Scheduled, not live" : "No train times", systemImage: "calendar").font(.subheadline.weight(.bold))
+            Text(hasTimes ? "Live times are not answering. These come from the TTC timetable and leave out delays and closures."
+                 : "Live times are not answering, and the timetable in this app does not cover right now.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Subway and LRT departures for one station: live, or from the timetable when nothing live answers.
 struct StationDepartures: View {
     @Environment(AppModel.self) private var model
     let station: String
     @State private var departures: [String: [Int]?]?
+    @State private var scheduled: [String: [Date]]?
 
     var body: some View {
         // A stack, not a Group: .task on a Group would start one loop per row.
         VStack(alignment: .leading, spacing: 14) {
             if let departures {
+                if let scheduled { ScheduledNote(hasTimes: !scheduled.isEmpty) }
                 ForEach(model.network.patterns.filter { departures.keys.contains($0.id) }) { pattern in
                     SplitRow {
                         LineBullet(pattern.line)
                         Text("toward \(pattern.terminus)")
                     } trailing: {
-                        TimesView(minutes: departures[pattern.id] ?? nil)
+                        if let scheduled {
+                            ScheduledTimesView(times: scheduled[pattern.id])
+                        } else {
+                            TimesView(minutes: departures[pattern.id] ?? nil)
+                        }
                     }
                 }
             } else {
@@ -143,7 +186,11 @@ struct StationDepartures: View {
         .task(id: station) {
             await repeating(every: 20) {
                 let answer = await model.client.departures(at: station)
-                if !Task.isCancelled { departures = answer }
+                guard !Task.isCancelled else { return }
+                departures = answer
+                scheduled = model.scheduled(insteadOf: answer) { id in
+                    model.network.pattern(id)?.boardingIndex(station).map { (pattern: id, index: $0) }
+                }
             }
         }
     }
