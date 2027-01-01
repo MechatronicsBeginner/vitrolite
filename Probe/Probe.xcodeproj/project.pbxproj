@@ -1,0 +1,14 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 77; objects = {
+ 00000000000000000000AA01 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = ProbeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+ 00000000000000000000AA02 = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests; sourceTree = "<group>"; };
+ 00000000000000000000AA03 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+ 00000000000000000000AA04 = {isa = PBXGroup; children = (00000000000000000000AA02, 00000000000000000000AA05); sourceTree = "<group>"; };
+ 00000000000000000000AA05 = {isa = PBXGroup; children = (00000000000000000000AA01); name = Products; sourceTree = "<group>"; };
+ 00000000000000000000AA06 = {isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000AA07; buildPhases = (00000000000000000000AA03); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (00000000000000000000AA02); name = ProbeTests; productName = ProbeTests; productReference = 00000000000000000000AA01; productType = "com.apple.product-type.bundle.ui-testing"; };
+ 00000000000000000000AA07 = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000AA08); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+ 00000000000000000000AA08 = {isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; PRODUCT_BUNDLE_IDENTIFIER = io.github.probe.tests; PRODUCT_NAME = ProbeTests; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+ 00000000000000000000AA09 = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000AA0A); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+ 00000000000000000000AA0A = {isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; }; name = Debug; };
+ 00000000000000000000AA0B = {isa = PBXProject; buildConfigurationList = 00000000000000000000AA09; mainGroup = 00000000000000000000AA04; productRefGroup = 00000000000000000000AA05; projectDirPath = ""; projectRoot = ""; targets = (00000000000000000000AA06); };
+}; rootObject = 00000000000000000000AA0B; }
