@@ -118,11 +118,18 @@ struct TimesView: View {
     }
 }
 
+/// Says that subway times come from the TTC's second feed, which sometimes leaves trains out.
+struct BackupNote: View {
+    static let text = "Using the TTC's backup feed. Some trains may be missing.", icon = "exclamationmark.arrow.triangle.2.circlepath"
+    var body: some View { Label(Self.text, systemImage: Self.icon).font(.subheadline) }
+}
+
 /// Live subway and LRT departures for one station.
 struct StationDepartures: View {
     @Environment(AppModel.self) private var model
     let station: String
     @State private var departures: [String: [Int]?]?
+    @State private var onBackup = false
 
     var body: some View {
         // A stack, not a Group: .task on a Group would start one loop per row.
@@ -136,14 +143,15 @@ struct StationDepartures: View {
                         TimesView(minutes: departures[pattern.id] ?? nil)
                     }
                 }
+                if onBackup { BackupNote().foregroundStyle(.secondary) }
             } else {
                 HStack { Text("Getting times"); Spacer(); ProgressView() }.foregroundStyle(.secondary)
             }
         }
         .task(id: station) {
             await repeating(every: 20) {
-                let answer = await model.client.departures(at: station)
-                if !Task.isCancelled { departures = answer }
+                let answer = await model.client.departures(at: station), backup = await model.client.showsBackupTimes
+                if !Task.isCancelled { departures = answer; onBackup = backup }
             }
         }
     }

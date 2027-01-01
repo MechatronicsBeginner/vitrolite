@@ -5,7 +5,7 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 | What | URL | Notes |
 | --- | --- | --- |
 | Rail arrivals | `ntas.ttc.ca/api/ntas/get-next-train-time/{platform}%7C{platform}…` | undocumented |
-| Rail arrivals, official | `gtfsrt.ttc.ca/trips/subway?format=binary` | 14 KB, every line at once; not used by the app yet |
+| Rail arrivals, official | `gtfsrt.ttc.ca/trips/subway?format=binary` | 14 KB, every line at once; the backup when `ntas` fails |
 | Vehicles | `gtfsrt.ttc.ca/vehicles/position?format=binary` | buses and streetcars, no rail |
 | Arrivals | `gtfsrt.ttc.ca/trips/update?format=binary` | over 3 MB as text; always use binary. No rail |
 | Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
@@ -18,7 +18,7 @@ Join platforms with `%7C` ("|") to ask for many at once: 224 in one request work
 comes back with empty `nextTrains`, so one left out means "no answer". The app asks for 40 at a time.
 
 Ask in batches, not one request per platform: the TTC's firewall answers 403 to an address that sends too many requests.
-Seen on 1 January 2027, when one pass over every line was 78 requests. After a 403 the app pauses 15 seconds and tries once more.
+Seen on 1 January 2027, when one pass over every line was 78 requests. After a 403 the app goes to the official feed. If that fails too, it pauses 15 seconds and tries once more.
 
 **Rail arrivals, official**: listed on the TTC's own feed page, `gtfsrt.ttc.ca`. One entity per train, with the predicted time
 at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 January 2027, a holiday; weekday not checked yet:
@@ -28,6 +28,11 @@ at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 
 - It often answers 200 with no trains at all: 5 of 15 requests in one minute. Empty means "ask again", not "no trains".
 - Line 6 is stuck: every time in it was dated 1 December 2026. Drop times in the past.
 - Only an arrival time is given, good to about a minute. Train ids are not steady: 20 of 58 trip and vehicle id pairs were gone a minute later.
+
+How the app uses it: after any `ntas` failure, for 30 seconds before trying `ntas` again. An empty answer is asked for twice more, 2 seconds
+apart, then the last good one is used while the feed's own clock says it is under 90 seconds old. Past times and repeated
+platforms are dropped. A platform it leaves out is "no answer", never "no trains". The screen says the backup is in use.
+`LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
 number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
