@@ -14,7 +14,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
 | 9 | Alerts for your lines | M | |
 | 10 | Fares | S | needs 7 or 8 |
-| 11 | Match Apple's design guidelines | M | in review; VoiceOver and Reduce Motion need a phone |
+| 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
