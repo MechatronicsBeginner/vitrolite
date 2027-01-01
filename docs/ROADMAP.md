@@ -57,7 +57,9 @@ Everything about scheduled buses and streetcars depends on this.
 - A weekly Linux job rebuilds `network.json`, `stops.json`, `routes.json` and the new timetable file from City data,
   and opens a pull request if they changed.
 - Replaces the third-party extracts credited in the README.
-- Gives a timetable fallback, clearly marked "scheduled", when live times fail.
+- Subway fallback: when every live subway source fails, station pages show the timetable's next trains, marked
+  "scheduled, not live". Scheduled times never move trains on the map and never mix with live ones in a list.
+  It switches back by itself when live times return. Holidays use the timetable's own exceptions (`calendar_dates.txt`).
 
 ## 7. Bus and streetcar trip planning
 - RAPTOR in `Core`, replacing Dijkstra for mixed trips, with walking between nearby stops.

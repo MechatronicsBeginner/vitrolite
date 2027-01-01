@@ -5,8 +5,9 @@ Checked 1 January 2027. None need a key. Cloud sessions may block these hosts (`
 | What | URL | Notes |
 | --- | --- | --- |
 | Rail arrivals | `ntas.ttc.ca/api/ntas/get-next-train-time/{platform}%7C{platform}…` | undocumented |
+| Rail arrivals, official | `gtfsrt.ttc.ca/trips/subway?format=binary` | 14 KB, every line at once; not used by the app yet |
 | Vehicles | `gtfsrt.ttc.ca/vehicles/position?format=binary` | buses and streetcars, no rail |
-| Arrivals | `gtfsrt.ttc.ca/trips/update?format=binary` | over 3 MB as text; always use binary |
+| Arrivals | `gtfsrt.ttc.ca/trips/update?format=binary` | over 3 MB as text; always use binary. No rail |
 | Alerts | `gtfsrt.ttc.ca/alerts/all?format=binary` | also `/alerts/subway` |
 | Bikes | `tor.publicbikesystem.net/ube/gbfs/v1/en/station_information` and `/station_status` | JSON |
 | Timetable | `open.toronto.ca/dataset/merged-gtfs-ttc-routes-and-schedules` | about 60 MB zip |
@@ -18,6 +19,15 @@ comes back with empty `nextTrains`, so one left out means "no answer". The app a
 
 Ask in batches, not one request per platform: the TTC's firewall answers 403 to an address that sends too many requests.
 Seen on 1 January 2027, when one pass over every line was 78 requests. After a 403 the app pauses 15 seconds and tries once more.
+
+**Rail arrivals, official**: listed on the TTC's own feed page, `gtfsrt.ttc.ca`. One entity per train, with the predicted time
+at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 January 2027, a holiday; weekday not checked yet:
+- Lines 1, 2, 4 and 5 are live: predictions moved within a minute. 482 of 483 times were within 1.5 minutes of a `ntas` time,
+  so both probably come from the same TTC system, and one may not survive a failure of the other.
+- It has gaps `ntas` does not. The next train was missing at 18 of 191 platforms, 10 of them on Line 5.
+- It often answers 200 with no trains at all: 5 of 15 requests in one minute. Empty means "ask again", not "no trains".
+- Line 6 is stuck: every time in it was dated 1 December 2026. Drop times in the past.
+- Only an arrival time is given, good to about a minute. Train ids are not steady: a third of them changed within a minute.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` matches `stops.json` column 1, not the
 number on the pole (column 2). Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full.
