@@ -13,7 +13,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 7 | Bus and streetcar trip planning | L | built; speed on a phone and walking times need a real trip, and live first rides need a day with a timetable, from 3 January 2027 |
 | 8 | GO Transit and UP Express | M | needs Metrolinx key |
 | 9 | Alerts for your lines | M | built; how late iOS makes them is unknown until a week on a phone |
-| 10 | Fares | S | needs 7 or 8 |
+| 10 | Fares | S | TTC fares built; GO fares and TTC/GO transfers wait for item 8 |
 | 11 | Match Apple's design guidelines | M | checked in the simulator; VoiceOver and Reduce Motion need a phone |
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 | 13 | Follow the TTC's new stop IDs | S | built; the live feed switched on 1 January 2027, and is checked once more on 3 January |
@@ -145,6 +145,14 @@ Without a server, iOS chooses when the app may check in the background, so alert
 
 ## 10. Fares
 - Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.
+
+1 January 2027, the TTC half:
+- Prices and rules come from ttc.ca/Fares-and-passes, read that day, and live in `Core/Fares.swift`. They are typed in, so a fare change needs an
+  app update. The screen gives the date they were checked.
+- One fare covers a trip unless a tap may come over two hours after the first. Then the card says "up to" two fares, because the data does not
+  say which stations let you change from a bus without tapping.
+- Not counted: the monthly cap of 47 paid trips, which the app cannot see, and free-ride days.
+- Left: GO fares and One Fare transfers, with item 8.
 
 ## 11. Match Apple's design guidelines
 Every screen follows the Human Interface Guidelines. The standing rules are in CLAUDE.md under "Apple design".

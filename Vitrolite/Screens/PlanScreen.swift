@@ -56,7 +56,9 @@ struct PlanScreen: View {
             if !avoided.isEmpty {
                 Section("Stations Avoided") { ForEach(avoided) { AlertCard(alert: $0) } }
             }
-            ForEach(options) { option in JourneyCard(label: option.label, trip: option.trip) }
+            // "-faresOnly YES" leaves the trips out, to photograph the fares below them.
+            if !UserDefaults.standard.bool(forKey: "faresOnly") { ForEach(options) { option in JourneyCard(label: option.label, trip: option.trip) } }
+            if options.contains(where: { $0.trip.mostFares > 0 }) { FareSection() }
             if !options.isEmpty { notes }
             let unplaced = model.stepFreeOnly ? model.network.unplacedElevatorOutages(in: model.alerts) : []
             if !unplaced.isEmpty {
@@ -209,6 +211,7 @@ struct JourneyCard: View {
                     Text("\(Clock.text(trip.leaves)) to \(Clock.text(trip.arrives))").foregroundStyle(.secondary).monospacedDigit()
                 }
                 if !trip.rides.isEmpty { bar }
+                if let fare = trip.fareText(model.rider) { Text("TTC fare: \(fare)").font(.subheadline) }
             }
             .accessibilityElement(children: .combine)
             ForEach(trip.steps, id: \.self) { step in
