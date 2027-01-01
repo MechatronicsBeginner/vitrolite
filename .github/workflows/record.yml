@@ -1,0 +1,35 @@
+# Records real train predictions for an hour and scores the app's train positions against them (roadmap item 2).
+# It waits on the machine for the start time, because GitHub can start jobs late. Start it well ahead.
+# To run: the Actions tab, or push to the record-trains branch: waits for 07:15 Toronto time, or records 3 minutes now with [try] in the message.
+name: Record trains
+on:
+  push: { branches: [record-trains] }
+  workflow_dispatch:
+    inputs:
+      start: { description: "Start time today in Toronto, such as 07:15. Empty: now", type: string, default: "" }
+      minutes: { description: "Minutes to record", type: number, default: 65 }
+permissions: { contents: read }
+concurrency: { group: record-trains } # never two at once: the TTC refuses clients that ask too much
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      START: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[try]') && '07:15' || inputs.start }}
+      MINUTES: ${{ inputs.minutes || contains(github.event.head_commit.message, '[try]') && 3 || 65 }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tools/test_log_trains.py
+      - name: Build the replay now, so a broken one shows before the recording
+        run: |
+          swift build --build-tests > build.log 2>&1 || { grep 'error:' build.log; exit 1; }
+      - run: python3 Tools/log_trains.py trains.jsonl --minutes "$MINUTES" --start "$START"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: trains, path: trains.jsonl, retention-days: 90 }
+      - name: Score the train positions
+        if: always()
+        shell: bash # fails if the replay does, even though tee succeeds
+        run: |
+          REPLAY_LOG="$PWD/trains.jsonl" swift test --filter testReplayRecording > replay.log 2>&1 || { grep 'error:' replay.log; exit 1; }
+          { echo '```'; sed -n '/^Minutes, about/,/^every 60/p' replay.log; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
