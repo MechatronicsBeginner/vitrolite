@@ -73,6 +73,10 @@ jobs:
             photo "$look-station" 12 -tab map -station Union
             photo "$look-scheduled-station" 12 -tab map -station Spadina -scheduledAt 2027-01-04T08:30:00-05:00
             photo "$look-scheduled-line" 12 -tab arrivals -scheduledAt 2027-01-04T08:30:00-05:00
+            # Line 6 without live times: alone, and at Finch West beside Line 1, which stays live.
+            photo "$look-stopped-line" 12 -tab arrivals -line '<223622>' -timetableAt 2027-01-04T08:30:00-05:00
+            photo "$look-stopped-station" 12 -tab map -station "Finch West" -timetableAt 2027-01-04T08:30:00-05:00
+            photo "$look-stopped-closed" 12 -tab map -station "Finch West" -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-map" 12 -tab map -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-night" 12 -tab map -night YES -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-station" 12 -tab map -station Spadina -closedAt 2027-01-05T03:00:00-05:00

@@ -60,6 +60,12 @@ struct MapScreen: View {
             .accessibilityHint("Hides the trip")
         } else if model.onBackup, model.layers.trains {
             pill(BackupNote.text, BackupNote.icon)
+        } else if !model.stoppedLines.isEmpty, model.layers.trains, !model.hidesStoppedNotice {
+            let lines = model.stoppedLines.map(\.rawValue).sorted().formatted()
+            Button { model.hidesStoppedNotice = true } label: {
+                pill("Line \(lines) trains are not shown. The TTC's live times have stopped changing.", "xmark.circle.fill")
+            }
+            .accessibilityHint("Hides this message")
         }
     }
 

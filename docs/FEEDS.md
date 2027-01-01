@@ -40,6 +40,16 @@ at each stop ahead. Stop ids match `network.json`. Measured on the morning of 1 
 How the app uses it: after any `ntas` failure, for 30 seconds before trying `ntas` again. An empty answer is asked for twice more, 2 seconds
 apart, then the last good one is used while the feed's own clock says it is under 90 seconds old. Past times and repeated
 platforms are dropped. A platform it leaves out is "no answer", never "no trains". The screen says the backup is in use.
+**Stopped lines**: on 1 January 2027 `ntas` kept answering for Line 6 with the same minutes. At 32 of 36 platforms nothing changed from
+9:41 to 10:12, and at 31 of 34 nothing changed in 160 seconds from 10:13, while no platform on any other line stayed the same. Line 6 in the
+official feed is no help: it is stuck at 1 December 2026.
+- `live-lines.yml` asks for every platform three times over 4.5 minutes, every 15 minutes, and puts `{"stopped":["6"]}` on the `live-lines` branch.
+  Half the platforms unchanged in both gaps means stopped, under 30% means live, and anything else keeps the last state, as at night.
+- The app reads that from `raw.githubusercontent.com` before it shows a time, and shows the timetable for those lines. With no answer it uses
+  the last one, and on a new phone it treats Line 6 as stopped. A line comes back without an app update.
+- It is not instant: GitHub starts scheduled jobs late, and keeps files for five minutes. Moving times are also no proof that they are right.
+- If the job fails, the last state stays. GitHub emails the owner about failures, and when it turns off schedules in a repo idle for 60 days.
+
 `LIVE_TTC=1 swift test --filter testLive` compares the two sources for real, from a machine that can reach both.
 
 **Vehicles**: entities with no trip are parked in a yard; drop them. `stop_id` is in one of two sets, see "Stop IDs" below. Occupancy: 0 empty, 1 many seats, 2 few seats, 3 standing, 4 crushed, 5 full. `bearing` is the direction of travel: on 1 January 2027 every one of 885 vehicles had one, and for 549 that had moved it was within 3 degrees of their actual path at the median, within 45 for 508.

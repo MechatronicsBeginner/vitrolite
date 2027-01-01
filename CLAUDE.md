@@ -20,6 +20,7 @@
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
 | Core/TransitClient.swift (256) | every network request, with a short cache; `load(platforms:)` picks the subway source |
 | Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
+| Core/LineCheck.swift (72) | lines whose live times stopped changing, read from the `live-lines` branch |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (86) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/TimetableUpdate.swift (103) | checks, combines and saves downloaded timetables |
@@ -58,7 +59,8 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Check `[shots]` in light, dark and large before calling a screen done.
 
 ## Traps already hit
-- Phones download from the `timetable-data` branch. Never delete or rename it.
+- Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them.
+- A feed can answer on time with frozen values. An answer alone does not prove that times are live; see "Stopped lines" in FEEDS.md.
 - A bare `Divider` inside a button or link label draws vertically. Wrap it in a `VStack`.
 - `.foregroundStyle(.secondary)` inside a button is pale red, not grey. Use `Color.secondary`.
 - `.task` on a `Group` runs once per row. Attach it to a stack.

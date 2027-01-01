@@ -18,7 +18,8 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 12 | Official feed as subway backup | S | built; weekday check of the feed due 4 January 2027 |
 | 13 | Follow the TTC's new stop IDs | S | built; the live feed switched on 1 January 2027, and is checked once more on 3 January |
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
-| 15 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
+| 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
+| 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -139,7 +140,7 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - `night.json` lists each route's stops, not its times. `Tools/night.py` rebuilds it; that is not on the weekly job yet.
 - Left: what `ntas` really answers overnight, seen at 3 a.m. Planning a night trip is item 7.
 
-## 15. Vehicle pictures on the map
+## 16. Vehicle pictures on the map
 - Close up, each vehicle is a badge: Apple's train, streetcar or bus picture, the line or route number, and a pointer for direction.
 - Further out it shrinks to a small arrowhead, or a dot when the TTC sends no direction. A selected vehicle keeps its picture.
 - The layer menu uses the same pictures, so it doubles as the key to the map.
@@ -157,3 +158,9 @@ Background in FEEDS.md. Wrong times at the right stop would look live and break 
   pages say so and show no times.
 - Saved stops survive the change, matched by pole number.
 - Checked against the live feed again on 3 January 2027, when the timetable starts, and the result recorded in FEEDS.md.
+
+## 15. Hide live times that stopped changing
+Found 1 January 2027 on Line 6, whose times from the TTC were frozen. See "Stopped lines" in FEEDS.md.
+- A stopped line shows timetable times marked "scheduled, not live", says why, and has no trains on the map.
+- Every line is watched from outside the app, because nobody sees a freeze in the ten seconds they look.
+- It switches back by itself. Check that when Line 6 recovers, and compare its times with real trains once.
