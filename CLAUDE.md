@@ -12,17 +12,18 @@
 | --- | --- |
 | Core/Network.swift (174) | stations, lines, patterns, stops, step-free list, geometry |
 | Core/Trains.swift (91) | position estimator and tracker |
-| Core/Planner.swift (86) | trip planner (Dijkstra, rapid transit only) |
-| Core/Feeds.swift (195), Protobuf.swift (64) | GTFS-Realtime decoding |
+| Core/Planner.swift (100) | trip planner (Dijkstra, rapid transit only) |
+| Core/Feeds.swift (214), Protobuf.swift (64) | GTFS-Realtime decoding |
 | Core/Elevators.swift (67) | elevator outages: which station, which trips |
-| Core/TransitClient.swift (215) | every network request, with a short cache |
+| Core/TransitClient.swift (249) | every network request, with a short cache; `load(platforms:)` picks the subway source |
+| Core/SubwayBackup.swift (57) | the official subway feed, used when `ntas` fails |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (80) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/Colours.swift (43) | line colours and the contrast sum |
-| App/AppModel.swift (279) | all app state, polling, saved settings, navigation |
+| App/AppModel.swift (282) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Map/MarkerArt.swift (152) | marker drawing |
-| Screens/Components.swift (221) | shared views: bullets, times, tile sign, pickers |
+| Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
 | Tests/…/CoreTests.swift (331) | all tests; fake TTC in `testClient` |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |

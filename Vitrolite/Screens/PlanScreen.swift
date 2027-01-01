@@ -127,9 +127,9 @@ struct PlanScreen: View {
         if stepFree { await model.refreshAlerts() }
         let answers = await departures
         guard !Task.isCancelled else { return }
-        var waits: [String: Double]?
+        var waits: [String: Double]?, averaged: Set<String> = []
         if answers.values.contains(where: { $0 != nil }) {
-            waits = answers.compactMapValues { times in times?.first.map { Double($0) } }
+            (waits, averaged) = model.planner.firstWaits(answers)
             guard waits?.isEmpty == false else {
                 message = "No trains are predicted at \(from) right now. Service may have ended, or the station may be closed. Night buses follow many of the same streets."
                 return
@@ -143,5 +143,8 @@ struct PlanScreen: View {
         for alert in found.avoided.flatMap({ outages[$0] ?? [] }) where !avoided.contains(alert) { avoided.append(alert) }
         message = options.isEmpty && !avoided.isEmpty ? "No step-free trip right now. The TTC reports an elevator problem at \(found.avoided.formatted()). Choose a station nearby, or turn the option off."
             : options.isEmpty ? "No trip was found between these stations right now." : waits == nil ? "Live times are not answering, so the first wait is an average." : nil
+        if message == nil, options.contains(where: { averaged.contains($0.trip.legs[0].pattern.id) }) {
+            message = "Live times are missing for part of this station, so some first waits are an average."
+        }
     }
 }

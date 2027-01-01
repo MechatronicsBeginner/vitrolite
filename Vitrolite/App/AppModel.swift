@@ -56,6 +56,8 @@ final class AppModel {
     private(set) var alertsChecked: Date?
     private(set) var problems: [Feed: String] = [:]
     private(set) var trainsLoaded = false
+    /// Subway times are coming from the TTC's second feed, which has gaps.
+    private(set) var onBackup = false
     private var trainsAsked: [String: Date] = [:]
 
     // Navigation
@@ -171,6 +173,7 @@ final class AppModel {
         }
         await attempt(.trains) {
             let positions = try await client.trainPositions(on: due)
+            onBackup = await client.showsBackupTimes
             let now = Date()
             for pattern in due {
                 trackers[pattern.id, default: TrainTracker()].update(pattern: pattern, measured: positions[pattern.id] ?? [], now: now)

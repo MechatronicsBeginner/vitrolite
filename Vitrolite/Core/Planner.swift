@@ -77,6 +77,20 @@ struct TripPlanner: Sendable {
         return Trip(legs: legs)
     }
 
+    /// First waits from live times. A direction that did not answer gets the usual average, because a gap in the feed
+    /// is not a closed line; `averaged` names those, so the screen can say so. A direction with no trains is left out.
+    func firstWaits(_ answers: [String: [Int]?]) -> (waits: [String: Double], averaged: Set<String>) {
+        var waits: [String: Double] = [:], averaged: Set<String> = []
+        for pattern in network.patterns {
+            switch answers[pattern.id] {
+            case .some(.some(let next)): waits[pattern.id] = next.first.map(Double.init)
+            case .some(.none): waits[pattern.id] = pattern.line.headway / 2; averaged.insert(pattern.id)
+            case .none: break
+            }
+        }
+        return (waits, averaged)
+    }
+
     /// The fastest trip, plus one with fewer transfers when that is a different trip.
     func options(from origin: String, to goal: String, stepFree: Bool, avoiding: Set<String> = [], firstWait: [String: Double]?) -> [(label: String, trip: Trip)] {
         guard let fast = trip(from: origin, to: goal, stepFree: stepFree, avoiding: avoiding, firstWait: firstWait) else { return [] }
