@@ -20,6 +20,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 14 | Night buses when the subway is closed | S | built; not yet watched at night, due 2 and 4 January 2027 at 3 a.m. |
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
+| 17 | Trip planning screens | M | built and checked in the simulator; live countdowns and nearby stops need a phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -188,6 +189,16 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 - Close up, each vehicle is a badge: Apple's train, streetcar or bus picture, the line or route number, and a pointer for direction.
 - Further out it shrinks to a small arrowhead, or a dot when the TTC sends no direction. A selected vehicle keeps its picture.
 - The layer menu uses the same pictures, so it doubles as the key to the map.
+
+## 17. Trip planning screens
+From peter's design review of 1 January 2027.
+- Trips open as short cards to compare. A tap shows every step, with each wait on a line of its own, and the bus bay where the TTC names one.
+- Arrive By finds the trip that leaves latest and still gets there. It searches forward at several start times instead of backward in time.
+- "Live", "Scheduled" and "Usual average" each have an icon and a word. Only live times count down. There is no "minutes late", because the
+  feed does not say which timetable trip a vehicle is on, so lateness would be a guess.
+- Alerts for a trip's routes sit on its card in the TTC's own words, also ones that begin before a later trip. Surveys are left out.
+- The place picker goes from here, saved and recent to what is nearby. Walks are estimates.
+- Left: avoiding a chosen line.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

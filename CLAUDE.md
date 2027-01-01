@@ -19,6 +19,7 @@
 | Core/TripSearch.swift (355) | the RAPTOR search, which vehicles to catch, and live vehicles matched to the timetable (`LiveStart`) |
 | Core/TripBoard.swift (143) | the timetable ready for searching, and walks between stops |
 | Core/Journey.swift (117) | a planned trip: walks and rides with every stop and time; `TripEnd` is where it starts or ends |
+| Core/TripLook.swift (150) | what a trip card says: waits, bus bays, countdown, alerts for a trip, and places near someone |
 | Core/Fares.swift (88), Screens/FareSection.swift | TTC prices with the date checked, and how many fares a trip can cost |
 | Core/Planner.swift (100) | older planner (Dijkstra, rapid transit only), for days no timetable covers |
 | Core/StopNumbers.swift (72) | which of the TTC's two sets of stop IDs the arrivals feed uses |
@@ -45,7 +46,9 @@
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Core/VehicleMarks.swift (36) | each vehicle's picture, when it shows, and where its pointer sits |
 | Map/MarkerArt.swift (174) | marker drawing |
-| Screens/EndPicker.swift (113), App/PlaceSearch.swift (56) | choosing where a trip starts or ends; address search by Apple Maps |
+| Screens/PlanScreen.swift (310) | the trip form, the time sheet, and planning again every minute |
+| Screens/JourneyCard.swift (320) | the trip card and its parts: `TripBar`, `JourneySteps`, `TripAlerts`, `SourceLabel`, `RouteBadge` |
+| Screens/EndPicker.swift (145), App/PlaceSearch.swift (56) | choosing where a trip starts or ends; address search by Apple Maps |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
 | Widget/BoardView.swift (208) | how the widget looks; `-widgets YES` shows every size in the app (WidgetGallery.swift, debug only) |
