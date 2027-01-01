@@ -1,7 +1,7 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
-# Use [shots=vehicles] instead to take only the pictures with that word in their name, in a few minutes.
+# Use [shots=vehicles] instead to take only the pictures with that word in their name, or [shots=trip|saved] for either of two.
 # Add [live] to ask the TTC which stop IDs its arrivals use, and whether its alerts keep their IDs.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
@@ -72,9 +72,9 @@ jobs:
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           mkdir -p screens
-          ONLY=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[shots=\([a-z-]*\)\].*/\1/p' | head -1)
+          ONLY=$(printf '%s' "$MESSAGE" | sed -n 's/.*\[shots=\([a-z|-]*\)\].*/\1/p' | head -1)
           photo() { # file name, seconds to wait, launch arguments
-            case "$1" in *"$ONLY"*) ;; *) return 0 ;; esac
+            [[ $1 =~ $ONLY ]] || return 0
             local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$PHONE" $APP || true
             xcrun simctl launch "$PHONE" $APP "$@"
@@ -120,11 +120,20 @@ jobs:
             end() { printf '<%s>' "$(printf '{"kind":"address","name":"%s","coordinate":{"lat":%s,"lon":%s}}' "$1" "$2" "$3" | xxd -p | tr -d '\n')"; }
             PARK=$(end "High Park" 43.6465 -79.4637) LESLIE=$(end "Leslieville" 43.6626 -79.3357)
             photo "$look-trip-day" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
-            photo "$look-trip-steps" 15 -tab plan -tripsOnly YES -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-steps" 15 -tab plan -tripsOnly YES -expandTrips YES -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-fares" 15 -tab plan -tripsOnly YES -faresOnly YES -rider '<22796f75746822>' -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE" # "youth"
             photo "$look-trip-night" 15 -tab plan -planAt 2027-01-05T03:00:00-05:00 -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-trip-map" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -showTrip YES -tripFrom "$PARK" -tripTo "$LESLIE"
-            photo "$look-trip-picker" 12 -tab plan -pickEnd YES
+            photo "$look-trip-arrive" 15 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            photo "$look-trip-time" 12 -tab plan -planAt 2027-01-04T09:30:00-05:00 -arriveBy YES -pickTime YES -tripFrom "$PARK" -tripTo "$LESLIE"
+            # Route 88 has had a route change since 2024. If the TTC ends it, this picture shows no alert, and needs another route.
+            photo "$look-trip-alert" 15 -tab plan -planAt 2027-01-04T08:30:00-05:00 -tripFrom "$(end "Davisville" 43.6978 -79.3971)" -tripTo "$(end "Leaside" 43.7045 -79.3550)"
+            # Standing in High Park, with permission to know it.
+            xcrun simctl privacy "$PHONE" grant location $APP; xcrun simctl location "$PHONE" set 43.6537,-79.4668
+            RECENT="<$(printf '[{"kind":"station","name":"Pape"},{"kind":"address","name":"Leslieville","coordinate":{"lat":43.6626,"lon":-79.3357}}]' | xxd -p | tr -d '\n')>"
+            photo "$look-trip-picker" 15 -tab plan -pickEnd YES -recentPlaces "$RECENT"
+            # Between two stations, so the first ride is live even on a day the timetable does not cover.
+            photo "$look-trip-live" 20 -tab plan -tripFrom "<$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')>" -tripTo "<$(printf '{"kind":"station","name":"Kennedy"}' | xxd -p | tr -d '\n')>"
             photo "$look-trip-now" 20 -tab plan -tripFrom "$PARK" -tripTo "$LESLIE"
             photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
@@ -156,14 +165,14 @@ jobs:
           UNION=$(printf '<%s>' "$(printf '{"kind":"station","name":"Union"}' | xxd -p | tr -d '\n')")
           EGLINTON=$(printf '<%s>' "$(printf '{"kind":"station","name":"Eglinton"}' | xxd -p | tr -d '\n')")
           photo ride-live 75 -tab plan -startRide YES -tripFrom "$UNION" -tripTo "$EGLINTON"
-          if [[ ride-island == *"$ONLY"* ]]; then
+          if [[ ride-island =~ $ONLY ]]; then
             xcrun simctl launch "$PHONE" com.apple.Preferences; sleep 8; xcrun simctl io "$PHONE" screenshot screens/ride-island.png
           fi
           xcrun simctl spawn "$PHONE" defaults delete $APP ride || true
           cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/ride.txt" ride.log && while read -r line || [ -n "$line" ]; do echo "::notice::$line"; done < ride.log
           # Last, because it changes the saved settings: one real check, and the notifications iOS then holds.
           photo try-alerts 25 -tab explore -tryAlerts YES # not the Saved tab, where seeing the alert removes its notification
-          [[ try-alerts == *"$ONLY"* ]] || exit 0
+          [[ try-alerts =~ $ONLY ]] || exit 0
           cp "$(xcrun simctl get_app_container "$PHONE" $APP data)/Documents/alerts.txt" alerts.log; cat alerts.log
       - uses: actions/upload-artifact@v4
         if: always()

@@ -35,7 +35,7 @@ final class JourneyPlannerTests: XCTestCase {
         // Route 7 along the street, then route 8 north from a stop 50 metres away.
         let p = try planner([pattern("7", [0, 1, 2], [300, 300], clock(5, 10, 15, 25)), pattern("8", [3, 4], [600], clock(12, 30))])
         let options = try await find(p, 0, 4)
-        XCTAssertEqual(options.map(\.label), ["Fastest, Fewest Transfers"])
+        XCTAssertEqual(options.map(\.label), ["Earliest Arrival, Fewest Transfers"])
         let trip = options[0].journey
         XCTAssertEqual(trip.rides.map(\.route), ["7", "8"])
         XCTAssertEqual(trip.rides[1].from.time, at(30), "two minutes is not enough to change at 8:12")
@@ -77,6 +77,63 @@ final class JourneyPlannerTests: XCTestCase {
         XCTAssertTrue(far.branchUnclear)
         let near = try await find(p, 0, 1, live: live)[0].journey.rides[0]
         XCTAssertFalse(near.branchUnclear, "both branches go there")
+    }
+
+    private func arrive(_ planner: JourneyPlanner, _ from: Int, _ to: Int, by minutes: Double, now: Double = -60, live: LiveTimes? = nil) async -> [JourneyPlanner.Option] {
+        guard case .found(let options, _) = await planner.plan(from: .stop(stops[from]), to: .stop(stops[to]), stops: stops, at: at(now), arriveBy: at(minutes), live: live) else { return [] }
+        return options
+    }
+
+    func testArriveByLeavesAsLateAsItCan() async throws {
+        // Buses at 8:05, 8:20 and 8:35 take ten minutes to stop 3.
+        let p = try planner([pattern("7", [0, 1, 2], [300, 300], clock(5, 20, 35))])
+        let some = await arrive(p, 0, 2, by: 40), exact = await arrive(p, 0, 2, by: 45), early = await arrive(p, 0, 2, by: 14)
+        XCTAssertEqual(some.map(\.journey.rides[0].from.time), [at(20)])
+        XCTAssertEqual(some[0].label, "Latest Departure, Fewest Transfers")
+        XCTAssertEqual([some[0].journey.leaves, some[0].journey.arrives], [at(19), at(30)])
+        XCTAssertEqual(exact[0].journey.arrives, at(45), "arriving on the minute is in time")
+        XCTAssertEqual(early.count, 0)
+        let tooLate = await arrive(p, 0, 2, by: 30, now: 21), past = await arrive(p, 0, 2, by: 30, now: 31)
+        XCTAssertEqual([tooLate.count, past.count], [0, 0], "the 8:20 has gone")
+    }
+
+    func testArriveByOffersFewerTransfers() async throws {
+        // Two quick buses leave at 8:20, and a slow one that goes all the way at 8:00.
+        let p = try planner([pattern("7", [0, 1], [300], clock(20)), pattern("8", [3, 4], [300], clock(30)), pattern("9", [0, 4], [1800], clock(-20, 0))])
+        let options = await arrive(p, 0, 4, by: 40)
+        XCTAssertEqual(options.map(\.label), ["Latest Departure", "Fewest Transfers"])
+        XCTAssertEqual(options.map { $0.journey.rides.map(\.route) }, [["7", "8"], ["9"]])
+        XCTAssertEqual(options[1].journey.rides[0].from.time, at(0), "not the one before")
+    }
+
+    func testArriveByUsesLiveTimesOnlyNearNow() async throws {
+        let p = try planner([pattern("7", [0, 1, 2], [300, 300], clock(5, 20, 35))])
+        // The 8:20 runs nine minutes late, so it no longer makes 8:35.
+        let late = LiveTimes(trips: [bus(("1", 5), ("3", 15)), bus(("1", 29), ("3", 39))])
+        let options = await arrive(p, 0, 2, by: 35, now: 0, live: late)
+        XCTAssertEqual(options[0].journey.rides[0].from.time, at(5))
+        XCTAssertEqual(options[0].journey.rides[0].source, .live)
+    }
+
+    /// The same trip, started from the time that Arrive By found, gets there. Started two minutes later, it does not.
+    func testArriveByMatchesTheForwardSearch() async throws {
+        let p = JourneyPlanner(network: CoreTests.network) { TripSearchTests.table }
+        let from = TripEnd(kind: .address, name: "High Park", coordinate: Coordinate(lat: 43.6465, lon: -79.4637))
+        let to = TripEnd(kind: .address, name: "Leslieville", coordinate: Coordinate(lat: 43.6626, lon: -79.3357))
+        for hour in [9.5, 26.5] {
+            let deadline = TripSearchTests.time(day: 8, hour), began = Date()
+            guard case .found(let options, _) = await p.plan(from: from, to: to, stops: CoreTests.stops, at: deadline - 8 * 3600, arriveBy: deadline) else { return XCTFail() }
+            print("ARRIVE \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+            let best = try XCTUnwrap(options.first).journey
+            XCTAssertTrue(options.allSatisfy { $0.journey.arrives <= deadline && $0.journey.leaves <= best.leaves + 60 })
+            func soonest(_ start: Date) async -> Date? {
+                guard case .found(let found, _) = await p.plan(from: from, to: to, stops: CoreTests.stops, at: start) else { return nil }
+                return found.map(\.journey.arrives).min()
+            }
+            let same = await soonest(best.leaves), later = await soonest(best.leaves + 120)
+            XCTAssertLessThanOrEqual(try XCTUnwrap(same), deadline + 60)
+            XCTAssertGreaterThan(try XCTUnwrap(later), deadline)
+        }
     }
 
     func testStepFreeNeedsTheStopAndTheVehicle() async throws {

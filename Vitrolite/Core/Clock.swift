@@ -7,6 +7,13 @@ enum Clock {
         return style
     }()
     static func text(_ date: Date) -> String { date.formatted(toronto) }
+    /// "3:00 AM" for today, and "Jan 5, 3:00 AM" for any other day.
+    static func moment(_ date: Date, now: Date) -> String {
+        guard AlertWatch.calendar.isDate(date, inSameDayAs: now) == false else { return text(date) }
+        var style = Date.FormatStyle().month(.abbreviated).day()
+        style.timeZone = toronto.timeZone
+        return date.formatted(style) + ", " + text(date)
+    }
     /// "8:42", for times in the next hour or so where the space is small. A phone set to 24 hours keeps its own style.
     static func short(_ date: Date) -> String {
         var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()

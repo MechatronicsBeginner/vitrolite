@@ -1,6 +1,7 @@
 @_exported import Foundation
 public class UIColor: NSObject, @unchecked Sendable { public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {}
-  public static let white = UIColor(red:0,green:0,blue:0,alpha:0), black = white, gray = white, clear = white, systemBackground = white
+  public static let white = UIColor(red:0,green:0,blue:0,alpha:0), black = white, gray = white, clear = white, systemBackground = white, systemGray = white, tertiarySystemFill = white, systemGroupedBackground = white
+  public init(dynamicProvider: @escaping (UITraitCollection) -> UIColor) {}
   public func setFill() {}; public func setStroke() {} }
 public class UIFont: NSObject { public struct Weight { public static let bold = Weight(), semibold = Weight() }; public class func systemFont(ofSize: CGFloat, weight: Weight) -> UIFont { fatalError() } }
 public extension NSAttributedString.Key { static let font = Self("f"), strokeColor = Self("s"), strokeWidth = Self("w"), foregroundColor = Self("c") }

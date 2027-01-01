@@ -13,7 +13,8 @@ extension Optional: View where Wrapped: View { public var body: Never { fatalErr
   public static func buildIf<C: View>(_ c: C?) -> C? { c }; public static func buildEither<A: View, B: View>(first: A) -> Either<A, B> { fatalError() }; public static func buildEither<A: View, B: View>(second: B) -> Either<A, B> { fatalError() }; public static func buildLimitedAvailability<C: View>(_ c: C) -> C { c } }
 public struct Mod: Prim { public init() {} }
 // state
-@propertyWrapper public struct State<T> { public init(wrappedValue: T) {}; public init() where T: ExpressibleByNilLiteral {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { fatalError() } }
+@propertyWrapper public struct State<T> { public init(wrappedValue: T) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { fatalError() } }
+public extension State where T: ExpressibleByNilLiteral { init() { self.init(wrappedValue: nil) } }
 @propertyWrapper @dynamicMemberLookup public struct Binding<T> { public init(get: @escaping () -> T, set: @escaping (T) -> Void) {}; public var wrappedValue: T { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<T> { self }; public subscript<U>(dynamicMember k: WritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper @dynamicMemberLookup public struct Bindable<T: AnyObject> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() }; public var projectedValue: Bindable<T> { self }; public subscript<U>(dynamicMember k: ReferenceWritableKeyPath<T, U>) -> Binding<U> { fatalError() } }
 @propertyWrapper public struct ScaledMetric<T: BinaryFloatingPoint> { public init(wrappedValue: T) {}; public var wrappedValue: T { fatalError() } }
@@ -90,7 +91,7 @@ public struct TLContext { public var date: Date { .init() } }
 public struct TimelineView<S: TimelineSchedule, C: View>: Prim { public init(_ s: S, @ViewBuilder content: @escaping (TLContext) -> C) {} }
 public protocol ToolbarContent {}; public struct ToolbarItemPlacement { public static let cancellationAction = Self(), confirmationAction = Self() }
 public struct ToolbarItem<C: View>: ToolbarContent { public init(placement: ToolbarItemPlacement, @ViewBuilder content: () -> C) {} }
-@resultBuilder public enum ToolbarBuilder { public static func buildBlock<T: ToolbarContent>(_ t: T) -> T { t } }
+@resultBuilder public enum ToolbarBuilder { public static func buildBlock<T: ToolbarContent>(_ t: T) -> T { t }; public static func buildBlock<T: ToolbarContent, U: ToolbarContent>(_ t: T, _ u: U) -> T { t } }
 public struct BStyle { }; public protocol PrimitiveButtonStyle {}; public struct BorderedButtonStyle: PrimitiveButtonStyle {}; public struct PlainButtonStyle: PrimitiveButtonStyle {}; public struct BorderlessButtonStyle: PrimitiveButtonStyle {}; public extension PrimitiveButtonStyle where Self == BorderlessButtonStyle { static var borderless: Self { .init() } }
 public extension PrimitiveButtonStyle where Self == BorderedButtonStyle { static var bordered: Self { .init() } }; public extension PrimitiveButtonStyle where Self == PlainButtonStyle { static var plain: Self { .init() } }
 public protocol PickerStyle {}; public struct SegmentedPickerStyle: PickerStyle {}; public extension PickerStyle where Self == SegmentedPickerStyle { static var segmented: Self { .init() } }
@@ -101,7 +102,7 @@ public extension View {
   func redacted(reason: RedactionReasons) -> some View { Mod() }; func onOpenURL(perform: @escaping (URL) -> Void) -> some View { Mod() }
   func frame(minWidth: CGFloat? = nil, maxWidth: CGFloat? = nil, minHeight: CGFloat? = nil, maxHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func dynamicTypeSize(_ r: PartialRangeThrough<DynamicTypeSize>) -> some View { Mod() }; func scrollIndicators(_ v: ScrollIndicatorVisibility) -> some View { Mod() }; func toolbarBackground(_ v: Visibility, for: ToolbarPlacement...) -> some View { Mod() }
-  func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
+  func glassEffect<S: Shape>(_ g: Glass = .regular, in s: S) -> some View { Mod() }; func frame(maxWidth: CGFloat?, minHeight: CGFloat?, alignment: Alignment) -> some View { Mod() }; func frame(minWidth: CGFloat? = nil, minHeight: CGFloat?, alignment: Alignment = .center) -> some View { Mod() }
   func tint(_ c: Color?) -> some View { Mod() }; func environment<T: AnyObject & Observable>(_ t: T?) -> some View { Mod() }
   func task(_ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }; func task<T: Equatable>(id: T, _ a: @escaping @MainActor @Sendable () async -> Void) -> some View { Mod() }
   func tabItem<V: View>(@ViewBuilder _ l: () -> V) -> some View { Mod() }; func tag<V: Hashable>(_ v: V) -> some View { Mod() }
@@ -138,3 +139,18 @@ public struct BackgroundTask<Request, Response>: Sendable {}
 public extension BackgroundTask where Request == Void, Response == Void { static func appRefresh(_ identifier: String) -> BackgroundTask<Void, Void> { .init() } }
 struct SceneMod: Scene {}
 public extension Scene { func backgroundTask<D: Sendable, R: Sendable>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene { SceneMod() } }
+// trip planning
+@preconcurrency public protocol Layout: Sendable { associatedtype Cache = Void; typealias Subviews = LayoutSubviews; func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize; func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) }
+public extension Layout { @MainActor func callAsFunction<V: View>(@ViewBuilder _ content: () -> V) -> some View { Mod() } }
+public struct LayoutSubview { public func sizeThatFits(_ p: ProposedViewSize) -> CGSize { .zero }; public func place(at position: CGPoint, anchor: UnitPoint = .top, proposal: ProposedViewSize) {} }
+public struct LayoutSubviews: RandomAccessCollection { public var startIndex: Int { 0 }; public var endIndex: Int { 0 }; public subscript(i: Int) -> LayoutSubview { .init() } }
+public struct ProposedViewSize { public var width: CGFloat?, height: CGFloat?; public static let unspecified = Self() }
+public struct ScrollEdgeEffectStyle { public static var hard: Self { .init() } }
+public struct ButtonBorderShape { public static let capsule = Self() }
+public protocol ToggleStyle {}; public struct ButtonToggleStyle: ToggleStyle {}; public extension ToggleStyle where Self == ButtonToggleStyle { static var button: Self { .init() } }
+public protocol DatePickerStyle {}; public struct WheelDatePickerStyle: DatePickerStyle {}; public extension DatePickerStyle where Self == WheelDatePickerStyle { static var wheel: Self { .init() } }
+public extension View {
+  func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { Mod() }
+  func buttonBorderShape(_ s: ButtonBorderShape) -> some View { Mod() }; func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { Mod() }; func datePickerStyle<S: DatePickerStyle>(_ s: S) -> some View { Mod() }; func labelsHidden() -> some View { Mod() }
+}
+public extension View { func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { Mod() } }

@@ -69,15 +69,19 @@ struct RootView: View {
                 .tabItem { Label("Map", systemImage: "map") }
                 .tag(AppTab.map)
             NavigationStack { ArrivalsScreen() }
+                .hardEdgeAboveTabBar()
                 .tabItem { Label("Arrivals", systemImage: "clock") }
                 .tag(AppTab.arrivals)
             NavigationStack { PlanScreen() }
+                .hardEdgeAboveTabBar()
                 .tabItem { Label("Plan", systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                 .tag(AppTab.plan)
             NavigationStack { ExploreScreen() }
+                .hardEdgeAboveTabBar()
                 .tabItem { Label("Explore", systemImage: "mappin.and.ellipse") }
                 .tag(AppTab.explore)
             NavigationStack { SavedScreen() }
+                .hardEdgeAboveTabBar()
                 .tabItem { Label("Saved", systemImage: "star") }
                 .badge(model.unseenLineAlerts.count)
                 .tag(AppTab.saved)

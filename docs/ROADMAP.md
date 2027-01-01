@@ -21,6 +21,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 15 | Hide live times that stopped changing | S | built; the job starts once this is on main, and Line 6 moving again has not been seen |
 | 16 | Vehicle pictures on the map | S | built; direction pointers need a look on a real phone |
 | 17 | Siri, Shortcuts and Spotlight | M | built; nobody has spoken to it yet, which needs TestFlight on an iPhone with iOS 27.3 |
+| 19 | Trip planning screens | M | built and checked in the simulator; live countdowns and nearby stops need a phone |
 
 ## 1. First build on the phone
 Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
@@ -201,6 +202,16 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
   fallback), speed when the app was not running, Spotlight results, and the Lock Screen countdown when Siri starts a trip.
 - Not done: Apple's Maps actions ("Take me home"). Its `startNavigation` fits "start a trip", and Siri knows its phrases already.
   Look at it once the actions above work by voice.
+
+## 19. Trip planning screens
+From peter's design review of 1 January 2027.
+- Trips open as short cards to compare. A tap shows every step, with each wait on a line of its own, and the bus bay where the TTC names one.
+- Arrive By finds the trip that leaves latest and still gets there. It searches forward at several start times instead of backward in time.
+- "Live", "Scheduled" and "Usual average" each have an icon and a word. Only live times count down. There is no "minutes late", because the
+  feed does not say which timetable trip a vehicle is on, so lateness would be a guess.
+- Alerts for a trip's routes sit on its card in the TTC's own words, also ones that begin before a later trip. Surveys are left out.
+- The place picker goes from here, saved and recent to what is nearby. Walks are estimates.
+- Left: avoiding a chosen line.
 
 ## Not doing
 - Points, coupons and partner deals: they need businesses and a server, and add nothing to getting around.

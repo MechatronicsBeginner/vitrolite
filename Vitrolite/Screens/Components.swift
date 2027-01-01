@@ -59,6 +59,11 @@ extension View {
     func floating<S: Shape>(in shape: S) -> some View { glassEffect(.regular.interactive(), in: shape) }
 }
 
+extension View {
+    /// Ends the list in a clear edge above the glass tab bar, because text passing behind it makes both hard to read.
+    func hardEdgeAboveTabBar() -> some View { scrollEdgeEffectStyle(.hard, for: .bottom) }
+}
+
 /// "3 min, then 7, 11"
 struct TimesView: View {
     @Environment(\.dynamicTypeSize) private var textSize
