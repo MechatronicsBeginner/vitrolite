@@ -56,7 +56,9 @@ final class AppModel {
     private static let surfaces = CityStore<SurfaceFile>("surface.json"), trips = CityStore<TripTable>("trips.json")
     private var timetableTried: Date?
     let client: TransitClient
+    /// Subway and LRT only, from usual gaps between trains, for days the timetable does not cover.
     let planner: TripPlanner
+    let journeys: JourneyPlanner
     let lineAlerts = LineAlerts.shared
 
     // Live data
@@ -83,7 +85,7 @@ final class AppModel {
     }
     var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
     var following: Train.ID?
-    var shownTrip: Trip?
+    var shownTrip: Journey?
     private(set) var command = MapCommand(target: .downtown)
     private(set) var location: Coordinate?
     private(set) var locationProblem: String?
@@ -94,8 +96,11 @@ final class AppModel {
     var savedStations: [String] { didSet { Store.save(savedStations, "stations") } }
     var savedStops: [Stop] { didSet { Store.save(savedStops, "stops") } }
     var line: TransitLine { didSet { Store.save(line, "line"); Task { await loadTrains() } } }
-    var origin: String { didSet { Store.save(origin, "origin") } }
-    var destination: String { didSet { Store.save(destination, "destination") } }
+    var origin: TripEnd { didSet { Store.save(origin, "tripFrom") } }
+    var destination: TripEnd { didSet { Store.save(destination, "tripTo") } }
+    /// Addresses, kept on this phone only.
+    private(set) var savedPlaces: [TripEnd] { didSet { Store.save(savedPlaces, "places") } }
+    private(set) var recentPlaces: [TripEnd] { didSet { Store.save(recentPlaces, "recentPlaces") } }
     var stepFreeOnly: Bool { didSet { Store.save(stepFreeOnly, "stepFree") } }
     var palette: LinePalette { didSet { Store.save(palette, "palette") } }
 
@@ -130,13 +135,24 @@ final class AppModel {
         client = TransitClient(network: network, stops: stops, lines: lines)
         #endif
         planner = TripPlanner(network: network)
-        func known(_ name: String, or fallback: String) -> String { network.stations[name] == nil ? fallback : name }
+        journeys = JourneyPlanner(network: network) {
+            let bundled = Bundle.main.url(forResource: "trips", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+            return Self.trips.load(bundled: bundled, now: Date())
+        }
+        /// `old` is where versions before address search kept a station's name.
+        func end(_ key: String, _ old: String, or fallback: String) -> TripEnd {
+            if let end: TripEnd = Store.load(key), end.kind != .station || network.stations[end.name] != nil { return end }
+            let name: String? = Store.load(old)
+            return .station(name.flatMap { network.stations[$0] == nil ? nil : $0 } ?? fallback, in: network)
+        }
         layers = Store.load("layers") ?? MapLayers()
         savedStations = (Store.load("stations") ?? ["Union", "Bloor-Yonge", "St George"]).filter { network.stations[$0] != nil }
         savedStops = Stop.refresh(Store.load("stops") ?? [], from: stops)
         line = Store.load("line") ?? .one
-        origin = known(Store.load("origin") ?? "Union", or: "Union")
-        destination = known(Store.load("destination") ?? "Aga Khan Park & Museum", or: "Kennedy")
+        origin = end("tripFrom", "origin", or: "Union")
+        destination = end("tripTo", "destination", or: "Aga Khan Park & Museum")
+        savedPlaces = Store.load("places") ?? []
+        recentPlaces = Store.load("recentPlaces") ?? []
         stepFreeOnly = Store.load("stepFree") ?? false
         palette = Store.load("palette") ?? .standard
         // "-station Union" opens with that station's sheet up, also for screenshots.
@@ -271,6 +287,7 @@ final class AppModel {
                 return try Self.surfaces.adopt(try await client.cityFile("surface.json"), now: now)
             }
             guard let file = try? await more.value else { return }
+            await journeys.reset()
             surfaceFile = file
             await showSurface(on: now)
             guard file.version >= version else { return }
@@ -285,6 +302,7 @@ final class AppModel {
         surface = today
         savedStops = Stop.refresh(savedStops, from: today.stops)
         await client.use(today.stops)
+        await journeys.reset()
     }
 
     /// For a step-free plan, which should not rest on an old answer.
@@ -357,18 +375,49 @@ final class AppModel {
         }
     }
 
-    func showOnMap(_ trip: Trip) {
+    func showOnMap(_ trip: Journey) {
         selection = nil
         shownTrip = trip
         tab = .map
-        move(to: .fit(trip.stations.compactMap { network.stations[$0] }))
+        move(to: .fit(trip.places))
     }
 
     func plan(from: String? = nil, to: String? = nil) {
+        plan(from: from.map { .station($0, in: network) }, to: to.map { .station($0, in: network) })
+    }
+
+    func plan(from: TripEnd?, to: TripEnd?) {
         if let from { origin = from }
         if let to { destination = to }
         selection = nil
         tab = .plan
+    }
+
+    func toggle(place: TripEnd) {
+        if let i = savedPlaces.firstIndex(of: place) { savedPlaces.remove(at: i) } else { savedPlaces.append(place) }
+    }
+
+    func remember(place: TripEnd) { recentPlaces = Array(([place] + recentPlaces.filter { $0 != place }).prefix(8)) }
+
+    /// The same end with its position: "here" is looked up, and a stop or station may have moved since it was chosen.
+    func located(_ end: TripEnd) async throws -> TripEnd {
+        switch end.kind {
+        case .here:
+            let here = try await finder.find()
+            location = here
+            return TripEnd(kind: .here, name: end.name, coordinate: here)
+        case .station: return .station(end.name, in: network)
+        case .stop: return stops.first { $0.code == end.code }.map(TripEnd.stop) ?? end
+        case .address: return end
+        }
+    }
+
+    /// For a trip that leaves now: what is coming near its start.
+    func liveTimes(near start: TripEnd) async -> LiveTimes {
+        guard let here = start.coordinate else { return LiveTimes() }
+        let stations = network.stations.filter { $0.value.distance(to: here) <= JourneyPlanner.reach }.map(\.key)
+        let live = await client.liveTimes(near: stations)
+        return LiveTimes(trips: live.trips ?? [], trains: live.trains ?? [:], silent: live.trips == nil || live.trains == nil)
     }
 
     func toggle(station: String) {
@@ -398,14 +447,14 @@ final class AppModel {
         do {
             let here = try await finder.find()
             location = here
-            if isInToronto(here) { move(to: .around(here, metres: 700)) }
+            if Self.isInToronto(here) { move(to: .around(here, metres: 700)) }
         } catch {
             locationProblem = error.localizedDescription
             locationDenied = error is LocationError
         }
     }
 
-    func isInToronto(_ place: Coordinate) -> Bool { place.distance(to: Coordinate(lat: 43.7, lon: -79.4)) < 45_000 }
+    nonisolated static func isInToronto(_ place: Coordinate) -> Bool { place.distance(to: Coordinate(lat: 43.7, lon: -79.4)) < 45_000 }
 
     func nearestStops(to place: Coordinate, count: Int = 6) -> [(stop: Stop, metres: Double)] {
         Array(stops.map { (stop: $0, metres: $0.coordinate.distance(to: place)) }.sorted { $0.metres < $1.metres }.prefix(count))

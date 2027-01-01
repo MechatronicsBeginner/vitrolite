@@ -28,3 +28,15 @@ public class MKMapView: UIView {
   public func register(_ c: AnyClass?, forAnnotationViewWithReuseIdentifier: String) {}; public func setVisibleMapRect(_ r: MKMapRect, edgePadding: UIEdgeInsets, animated: Bool) {}; public func setCenter(_ c: CLLocationCoordinate2D, animated: Bool) {}
   public func addOverlay(_ o: any MKOverlay, level: MKOverlayLevel) {}; public func removeOverlays(_ o: [any MKOverlay]) {}; public func addAnnotation(_ a: any MKAnnotation) {}; public func removeAnnotation(_ a: any MKAnnotation) {}; public func removeAnnotations(_ a: [any MKAnnotation]) {}
   public func view(for: any MKAnnotation) -> MKAnnotationView? { nil }; public func deselectAnnotation(_ a: (any MKAnnotation)?, animated: Bool) {}; public func dequeueReusableAnnotationView(withIdentifier: String, for: any MKAnnotation) -> MKAnnotationView { fatalError() } }
+// address search
+public protocol MKLocalSearchCompleterDelegate: NSObjectProtocol { func completerDidUpdateResults(_ completer: MKLocalSearchCompleter); func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) }
+public class MKLocalSearchCompletion: NSObject { public var title: String { "" }; public var subtitle: String { "" } }
+public class MKLocalSearchCompleter: NSObject {
+  public struct ResultType: OptionSet, Sendable { public init(rawValue: UInt) { self.rawValue = rawValue }; public let rawValue: UInt; public static let address = Self(rawValue: 1), pointOfInterest = Self(rawValue: 2), query = Self(rawValue: 4) }
+  public weak var delegate: (any MKLocalSearchCompleterDelegate)?; public var queryFragment = ""; public var region: MKCoordinateRegion { get { fatalError() } set {} }; public var resultTypes = ResultType.address; public var results: [MKLocalSearchCompletion] { [] }; public func cancel() {} }
+public class MKPlacemark: NSObject { public var coordinate: CLLocationCoordinate2D { fatalError() } }
+public class MKMapItem: NSObject { public var name: String?; public var placemark: MKPlacemark { fatalError() } }
+public class MKLocalSearch: NSObject {
+  public class Request: NSObject { public init(completion: MKLocalSearchCompletion) {} }
+  public class Response: NSObject { public var mapItems: [MKMapItem] { [] } }
+  public init(request: Request) {}; public func start() async throws -> Response { fatalError() } }

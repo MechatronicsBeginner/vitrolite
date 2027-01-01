@@ -20,7 +20,7 @@ struct TransitMapView: UIViewRepresentable {
     let palette: LinePalette
     let selection: MapSelection?
     let following: Train.ID?
-    let trip: Trip?
+    let trip: Journey?
     let command: MapCommand
     let showsLocation: Bool
     let dark: Bool
@@ -80,7 +80,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
     private weak var map: MKMapView?
     private var markers: [String: TransitAnnotation] = [:]
     private var drawnPalette: LinePalette?
-    private var drawnTrip: Trip?
+    private var drawnTrip: Journey?
     private var drawnStreetcars: [StreetcarRoute]?
     private var drawnDark: Bool?
     private var lastCommand: UUID?
@@ -181,10 +181,17 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDele
             add(places, outline, 8, fade)
             add(places, content.palette.fill(pattern.line), 5.5, fade)
         }
-        for leg in content.trip?.legs ?? [] {
-            let places = leg.stations.compactMap { network.stations[$0] }
-            add(places, outline, 12, 1)
-            add(places, content.palette.fill(leg.pattern.line), 8, 1)
+        // Buses and streetcars are drawn straight from stop to stop, and walks straight from end to end.
+        for step in content.trip?.steps ?? [] {
+            switch step {
+            case .walk(let walk) where walk.path.count > 1:
+                add(walk.path, outline, 3, 1)
+            case .ride(let ride):
+                let places = ride.calls.compactMap(\.coordinate)
+                add(places, outline, 12, 1)
+                add(places, ride.line.map { content.palette.fill($0) } ?? (Route.isStreetcar(ride.route) ? .streetcar : .bus), 8, 1)
+            default: break
+            }
         }
     }
 

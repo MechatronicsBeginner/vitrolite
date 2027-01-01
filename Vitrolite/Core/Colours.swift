@@ -27,6 +27,8 @@ enum LinePalette: String, Codable, CaseIterable, Identifiable {
 
 enum Contrast {
     static let trim: UInt32 = 0x1C1516, streetcar: UInt32 = 0xC4122F
+    /// Buses in trip plans, with white numbers.
+    static let bus: UInt32 = 0x1F5FD0
 
     /// WCAG contrast ratio, 1 to 21. Apple asks for 4.5 for text up to 17 points, and 3 for larger or bold text.
     static func ratio(_ a: UInt32, _ b: UInt32) -> Double {

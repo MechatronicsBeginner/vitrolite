@@ -91,7 +91,7 @@ public struct TimelineView<S: TimelineSchedule, C: View>: Prim { public init(_ s
 public protocol ToolbarContent {}; public struct ToolbarItemPlacement { public static let cancellationAction = Self(), confirmationAction = Self() }
 public struct ToolbarItem<C: View>: ToolbarContent { public init(placement: ToolbarItemPlacement, @ViewBuilder content: () -> C) {} }
 @resultBuilder public enum ToolbarBuilder { public static func buildBlock<T: ToolbarContent>(_ t: T) -> T { t } }
-public struct BStyle { }; public protocol PrimitiveButtonStyle {}; public struct BorderedButtonStyle: PrimitiveButtonStyle {}; public struct PlainButtonStyle: PrimitiveButtonStyle {}
+public struct BStyle { }; public protocol PrimitiveButtonStyle {}; public struct BorderedButtonStyle: PrimitiveButtonStyle {}; public struct PlainButtonStyle: PrimitiveButtonStyle {}; public struct BorderlessButtonStyle: PrimitiveButtonStyle {}; public extension PrimitiveButtonStyle where Self == BorderlessButtonStyle { static var borderless: Self { .init() } }
 public extension PrimitiveButtonStyle where Self == BorderedButtonStyle { static var bordered: Self { .init() } }; public extension PrimitiveButtonStyle where Self == PlainButtonStyle { static var plain: Self { .init() } }
 public protocol PickerStyle {}; public struct SegmentedPickerStyle: PickerStyle {}; public extension PickerStyle where Self == SegmentedPickerStyle { static var segmented: Self { .init() } }
 public protocol ListStyle {}; public struct PlainListStyle: ListStyle {}; public extension ListStyle where Self == PlainListStyle { static var plain: Self { .init() } }

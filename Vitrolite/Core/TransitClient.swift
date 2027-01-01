@@ -244,9 +244,23 @@ final class TransitClient: Sendable {
 
     func use(_ stops: [Stop]) async { await stopBook.replace(with: stops) }
 
-    func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
+    private func surfaceTimes() async throws -> (StopNumbers, StopTimes) {
         let (stopNumbers, edition) = await stopBook.current
-        let all = try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) }
+        return (stopNumbers, try await trips.value("trips \(edition)") { [self] in stopNumbers.read(try GTFSRealtime.surfaceTrips(try await feed("trips/update"))) })
+    }
+
+    /// What is coming, for the first ride of a planned trip that can start at any of these stations. Nil for a source that did not answer.
+    func liveTimes(near stations: [String]) async -> (trips: [SurfaceTrip]?, trains: [String: [Int]]?) {
+        async let surface = surfaceTimes()
+        let jobs = network.patterns.flatMap { p in stations.compactMap { p.boardingIndex($0) }.map { (p, $0) } }
+        var trains: [String: [Int]] = [:]
+        for answer in await ask(jobs) { if let next = answer.next { trains[answer.pattern.platforms[answer.index]] = next } }
+        let buses = try? await surface.1
+        return (buses?.ids == nil ? nil : buses?.trips, trains.isEmpty && !jobs.isEmpty ? nil : trains)
+    }
+
+    func arrivals(at stop: Stop, now: Date = Date()) async throws -> [Arrival] {
+        let (stopNumbers, all) = try await surfaceTimes()
         guard let ids = all.ids else { throw TransitError.stopNumbersUnclear }
         guard stopNumbers.knows(stop, in: ids), let id = stop.feedID(ids) else { throw TransitError.stopNotCovered }
         return (all.byStop[id] ?? []).filter { $0.time > now.addingTimeInterval(-30) }

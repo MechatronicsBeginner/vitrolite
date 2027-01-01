@@ -16,13 +16,17 @@ struct StopNumbers: Sendable {
     /// Metres. Only longer on a few express routes, whose other stops settle it.
     private static let longestHop = 1500.0
     private let old: [String: Coordinate], new: [String: Coordinate]
+    /// Pole numbers by the feed's ID.
+    private let oldPoles: [String: String], newPoles: [String: String]
 
     init(_ stops: [Stop]) {
         func places(_ ids: StopIDs) -> [String: Coordinate] {
             Dictionary(stops.compactMap { stop in stop.feedID(ids).map { ($0, stop.coordinate) } }, uniquingKeysWith: { a, _ in a })
         }
-        old = places(.old)
-        new = places(.new)
+        func poles(_ ids: StopIDs) -> [String: String] {
+            Dictionary(stops.compactMap { stop in stop.feedID(ids).map { ($0, stop.code) } }, uniquingKeysWith: { a, _ in a })
+        }
+        (old, new, oldPoles, newPoles) = (places(.old), places(.new), poles(.old), poles(.new))
     }
 
     /// The set that makes sense of these stops, or nil if both do, or neither.
@@ -43,12 +47,15 @@ struct StopNumbers: Sendable {
         let most = max(forNew, forOld), fewest = min(forNew, forOld)
         guard most >= 5, fewest * 20 <= most else { return StopTimes(ids: nil, byStop: [:]) }
         let used: StopIDs = forNew > forOld ? .new : .old
-        var byStop: [String: [Arrival]] = [:]
+        var byStop: [String: [Arrival]] = [:], kept: [SurfaceTrip] = []
+        let poles = used == .old ? oldPoles : newPoles
         // A trip that disagrees is left out. So is one that cannot tell, while any trip disagrees.
         for (trip, vote) in zip(trips, votes) where vote == used || (vote == nil && fewest == 0) {
+            let calls = trip.calls.compactMap { call in poles[call.stop].map { (stop: $0, time: call.time) } }
+            if !calls.isEmpty { kept.append(SurfaceTrip(route: trip.route, vehicle: trip.vehicle, calls: calls)) }
             for call in trip.calls { byStop[call.stop, default: []].append(Arrival(route: trip.route, time: call.time, vehicle: trip.vehicle)) }
         }
-        return StopTimes(ids: used, byStop: byStop.mapValues { $0.sorted { $0.time < $1.time } })
+        return StopTimes(ids: used, byStop: byStop.mapValues { $0.sorted { $0.time < $1.time } }, trips: kept)
     }
 
     func knows(_ stop: Stop, in ids: StopIDs) -> Bool {
@@ -60,4 +67,6 @@ struct StopTimes: Sendable {
     let ids: StopIDs?
     /// By the feed's own stop ID.
     let byStop: [String: [Arrival]]
+    /// Each vehicle with the stops ahead of it, as pole numbers.
+    var trips: [SurfaceTrip] = []
 }
