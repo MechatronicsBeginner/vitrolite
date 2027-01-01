@@ -35,7 +35,7 @@
 | Map/MarkerArt.swift (174) | marker drawing |
 | Screens/Components.swift (283) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
-| Tests/…/CoreTests.swift (346) | all tests; fake TTC in `testClient` |
+| Tests/…/CoreTests.swift (361) | all tests; fake TTC in `testClient` |
 | Tests/…/Replay.swift (197) | scores the estimator against a recording from Tools/log_trains.py |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 

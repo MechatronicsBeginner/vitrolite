@@ -62,6 +62,8 @@ Each alert has its own number as ID. All 25 kept theirs over two minutes on 1 Ja
 Elevator and escalator alerts name no route, only platforms. `LIVE_TTC=1 swift test --filter testLiveAlerts` checks this again.
 Titles look like `Dupont: Escalator 2S1E out of service from Line 1 Finch via Union platform to concourse…`: the station comes
 first, and later names are directions. Trust the name over the `stop_id`s: Museum's alerts also list Aga Khan Park & Museum.
+Elevators read `Cedarvale: Elevator ELV02-B out of service between Line 5 platform, Line 1 northbound platform/east concourse, and…`,
+and the `stop_id`s cover every platform of the station, not only the ones that elevator serves.
 
 **Bikes**: e-bikes are at `num_bikes_available_types.ebike`, and are included in `num_bikes_available`.
 
