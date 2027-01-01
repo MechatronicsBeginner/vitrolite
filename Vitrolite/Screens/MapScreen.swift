@@ -8,15 +8,19 @@ struct MapScreen: View {
 
     var body: some View {
         @Bindable var model = model
-        TransitMapView(
-            network: model.network, stops: model.stops, trains: model.allTrains, vehicles: model.vehicles, bikes: model.bikes,
-            layers: model.layers, palette: model.palette, selection: model.selection, following: model.following, trip: model.shownTrip,
-            command: model.command, showsLocation: model.location != nil, dark: colorScheme == .dark,
-            onSelect: { model.selection = $0 },
-            onPan: { model.following = nil }
-        )
-        .ignoresSafeArea(edges: .top)
-        .accessibilityLabel("Map of Toronto transit. The Arrivals tab has the same information as a list.")
+        // The stack keeps the buttons in the safe area while the map runs under the status and tab bars.
+        ZStack {
+            TransitMapView(
+                network: model.network, stops: model.stops, trains: model.allTrains, vehicles: model.vehicles, bikes: model.bikes,
+                layers: model.layers, palette: model.palette, selection: model.selection, following: model.following, trip: model.shownTrip,
+                command: model.command, showsLocation: model.location != nil, dark: colorScheme == .dark,
+                onSelect: { model.selection = $0 },
+                onPan: { model.following = nil }
+            )
+            .ignoresSafeArea()
+            .accessibilityLabel("Map of Toronto transit. The Arrivals tab has the same information as a list.")
+        }
+        .solidTabBarBeforeGlass()
         .overlay(alignment: .top) { notice }
         .overlay(alignment: .bottomTrailing) { controls }
         // The station opens once the search sheet is gone: two sheets cannot be up at once.
@@ -24,7 +28,7 @@ struct MapScreen: View {
             if let found { model.showOnMap(.station(found)) }
             found = nil
         }) {
-            StationPicker(title: "Find a station", station: Binding(get: { "" }, set: { found = $0 }))
+            StationPicker(title: "Find a Station", station: Binding(get: { "" }, set: { found = $0 }))
         }
         .sheet(isPresented: Binding(get: { model.selection != nil && model.tab == .map && !searching }, set: { if !$0 { model.selection = nil } })) {
             if let selection = model.selection {
@@ -52,35 +56,37 @@ struct MapScreen: View {
     private func pill(_ text: String, _ icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(Color.trim, in: Capsule())
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .frame(minHeight: 44)
+            .floating(in: Capsule())
             .padding(.horizontal).padding(.top, 6)
     }
 
     private var controls: some View {
         @Bindable var model = model
-        return VStack(spacing: 10) {
+        return VStack(spacing: 12) {
             Menu {
                 Toggle("Trains", systemImage: "tram.fill.tunnel", isOn: $model.layers.trains)
                 Toggle("Streetcars", systemImage: "tram", isOn: $model.layers.streetcars)
                 Toggle("Buses", systemImage: "bus", isOn: $model.layers.buses)
                 Toggle("Bike Share", systemImage: "bicycle", isOn: $model.layers.bikes)
-            } label: { icon("square.3.layers.3d", "Map layers") }
-            Button { model.selection = nil; searching = true } label: { icon("magnifyingglass", "Find a station") }
-            Button { model.move(to: .network) } label: { icon("arrow.up.left.and.arrow.down.right", "Show every line") }
-            Button { Task { await model.findNearby() } } label: { icon("location.fill", "Stops near me") }
+            } label: { icon("square.3.layers.3d", "Map Layers") }
+            Button { model.selection = nil; searching = true } label: { icon("magnifyingglass", "Find a Station") }
+            Button { model.move(to: .network) } label: { icon("arrow.up.left.and.arrow.down.right", "Show Every Line") }
+            Button { Task { await model.findNearby() } } label: { icon("location.fill", "Stops Near Me") }
         }
-        .padding(.trailing, 12).padding(.bottom, 28)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge) // like the system's bar icons, which stay inside their buttons
+        .padding(.trailing, 16).padding(.bottom, 16)
     }
 
     private func icon(_ name: String, _ label: String) -> some View {
         Image(systemName: name)
             .font(.body.weight(.semibold))
-            .foregroundStyle(Color.streetcar)
+            .foregroundStyle(Color.primary)
             .frame(width: 48, height: 48)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.2), radius: 4, y: 1)
+            .contentShape(Circle())
+            .floating(in: Circle())
             .accessibilityLabel(label)
     }
 }
@@ -100,6 +106,17 @@ struct SelectionSheet: View {
             case .bikes(let id): bikes(id)
             case .nearby: NearbyDetail()
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            Button { model.selection = nil } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.bold)).foregroundStyle(Color.primary)
+                    .frame(width: 30, height: 30).background(.regularMaterial, in: Circle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .padding(.top, 16).padding(.trailing, 8)
+            .accessibilityLabel("Close")
         }
     }
 
@@ -158,11 +175,11 @@ struct StationDetail: View {
             TileSign(title: station, subtitle: model.network.stepFree(station).label, fill: model.palette.color(first), text: model.palette.textColor(first))
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    Button("From here") { model.plan(from: station) }
-                    Button("To here") { model.plan(to: station) }
+                    Button("From Here") { model.plan(from: station) }
+                    Button("To Here") { model.plan(to: station) }
                     Spacer()
                     Button { model.toggle(station: station) } label: {
-                        Image(systemName: model.savedStations.contains(station) ? "star.fill" : "star").font(.title3)
+                        Image(systemName: model.savedStations.contains(station) ? "star.fill" : "star").font(.title3).frame(minWidth: 28, minHeight: 28)
                     }
                     .accessibilityLabel(model.savedStations.contains(station) ? "Remove from saved" : "Save station")
                 }
@@ -193,7 +210,7 @@ struct StopDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             TileSign(title: stop.name, subtitle: "Stop \(stop.code)", fill: .trim, text: .white)
             VStack(alignment: .leading, spacing: 14) {
-                Button(model.isSaved(stop) ? "Saved" : "Save this stop", systemImage: model.isSaved(stop) ? "star.fill" : "star") { model.toggle(stop: stop) }
+                Button(model.isSaved(stop) ? "Saved" : "Save This Stop", systemImage: model.isSaved(stop) ? "star.fill" : "star") { model.toggle(stop: stop) }
                     .buttonStyle(.bordered)
                 StopArrivals(stop: stop)
             }
@@ -211,7 +228,7 @@ struct TrainDetail: View {
         VStack(alignment: .leading, spacing: 0) {
             TileSign(title: "Line \(pattern.line.rawValue)", subtitle: "Toward \(pattern.terminus)", fill: model.palette.color(pattern.line), text: model.palette.textColor(pattern.line))
             VStack(alignment: .leading, spacing: 14) {
-                Button(model.following == train.id ? "Stop following" : "Follow this train", systemImage: "location.viewfinder") {
+                Button(model.following == train.id ? "Stop Following" : "Follow This Train", systemImage: "location.viewfinder") {
                     model.following = model.following == train.id ? nil : train.id
                 }
                 .buttonStyle(.bordered)
@@ -241,10 +258,13 @@ struct NearbyDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TileSign(title: "Near you", subtitle: model.location == nil ? "" : "Straight-line distances", fill: Color(uiColor: UIColor(hex: 0x1F5FD0)), text: .white)
+            TileSign(title: "Near You", subtitle: model.location == nil ? "" : "Straight-line distances", fill: Color(uiColor: UIColor(hex: 0x1F5FD0)), text: .white)
             VStack(alignment: .leading, spacing: 18) {
                 if let problem = model.locationProblem {
                     Text(problem)
+                    if model.locationDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Open Settings", destination: settings).buttonStyle(.bordered)
+                    }
                 } else if let here = model.location {
                     if model.isInToronto(here) { nearby(here) } else {
                         Text("You are outside the Toronto area, so there are no stops nearby. The map and arrivals work from anywhere.")
@@ -262,9 +282,9 @@ struct NearbyDetail: View {
             Button { model.showOnMap(.station(item.name)) } label: {
                 HStack {
                     ForEach(model.network.lines(at: item.name)) { LineBullet($0, size: 26) }
-                    Text(item.name + " station").font(.headline).foregroundStyle(.primary)
+                    Text(item.name + " station").font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
                     Spacer()
-                    Text(distanceText(item.metres)).foregroundStyle(.secondary)
+                    Text(distanceText(item.metres)).foregroundStyle(Color.secondary)
                 }
             }
         }
@@ -272,13 +292,20 @@ struct NearbyDetail: View {
             VStack(alignment: .leading, spacing: 8) {
                 Button { model.showOnMap(.stop(item.stop)) } label: {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(item.stop.name).font(.headline).multilineTextAlignment(.leading)
+                        Text(item.stop.name).font(.headline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
                         Spacer()
-                        Text(distanceText(item.metres)).foregroundStyle(.secondary)
+                        Text(distanceText(item.metres)).foregroundStyle(Color.secondary)
                     }
                 }
                 StopArrivals(stop: item.stop, limit: 3)
             }
         }
+    }
+}
+
+private extension View {
+    /// Before Liquid Glass, a tab bar over a map has no background of its own, which leaves its labels unreadable.
+    @ViewBuilder func solidTabBarBeforeGlass() -> some View {
+        if #available(iOS 26, *) { self } else { toolbarBackground(.visible, for: .tabBar) }
     }
 }

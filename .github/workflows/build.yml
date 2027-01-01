@@ -1,6 +1,6 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
-# Add [shots] to photograph every tab in the simulator with live TTC data.
+# Add [shots] to photograph every tab in the simulator with live TTC data: light, dark, and very large text.
 # TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
 on:
@@ -45,12 +45,20 @@ jobs:
           xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE"
           xcrun simctl install "$PHONE" sim/Build/Products/Debug-iphonesimulator/Vitrolite.app
           mkdir -p screens
-          for tab in map arrivals plan explore saved; do
+          photo() { # file name, seconds to wait, launch arguments
+            local name="$1" wait="$2"; shift 2
             xcrun simctl terminate "$PHONE" $APP || true
-            xcrun simctl launch "$PHONE" $APP -tab "$tab"
-            sleep 15
-            xcrun simctl io "$PHONE" screenshot "screens/$tab.png"
-            sips -Z 1100 "screens/$tab.png" > /dev/null
+            xcrun simctl launch "$PHONE" $APP "$@"
+            sleep "$wait"
+            xcrun simctl io "$PHONE" screenshot "screens/$name.png"
+            sips -Z 1100 "screens/$name.png" > /dev/null
+          }
+          photo first-launch 15 -tab map # the first ever launch is the slowest, so it gets its own picture
+          for look in light dark large; do
+            [ $look = dark ] && xcrun simctl ui "$PHONE" appearance dark || xcrun simctl ui "$PHONE" appearance light
+            [ $look = large ] && xcrun simctl ui "$PHONE" content_size accessibility-extra-large
+            for tab in map arrivals plan explore saved; do photo "$look-$tab" 12 -tab $tab; done
+            photo "$look-station" 12 -tab map -station Union
           done
       - uses: actions/upload-artifact@v4
         if: always()

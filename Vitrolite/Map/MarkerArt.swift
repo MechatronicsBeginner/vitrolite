@@ -30,10 +30,10 @@ enum MarkerArt {
         case .station(let radius, let label, let selected, let dark): station(CGFloat(radius), label, selected, dark)
         case .train(let line, let palette, let heading, let selected): train(palette.fill(line), heading, selected)
         case .vehicle(let route, let streetcar, let bearing): vehicle(route, streetcar, bearing)
-        case .vehicleDot(let streetcar): dot(radius: streetcar ? 4 : 3, fill: streetcar ? .streetcar : .trim, size: 20)
+        case .vehicleDot(let streetcar): dot(radius: streetcar ? 4 : 3, fill: streetcar ? .streetcar : .trim, size: 28) // 28 points is Apple's smallest tappable size
         case .stop(let selected): stop(selected)
         case .bikes(let count): bikes(count)
-        case .bikeDot(let empty): dot(radius: 3.5, fill: empty ? .gray : UIColor(hex: 0x1F7A8C), size: 18)
+        case .bikeDot(let empty): dot(radius: 3.5, fill: empty ? .gray : UIColor(hex: 0x1F7A8C), size: 28)
         }
     }
 

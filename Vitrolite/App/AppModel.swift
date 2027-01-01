@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-enum AppTab: String, Hashable { case map, arrivals, plan, explore, saved }
+enum AppTab: String, Hashable, Codable { case map, arrivals, plan, explore, saved }
 
 /// Something tapped on the map.
 enum MapSelection: Hashable, Identifiable {
@@ -57,9 +57,9 @@ final class AppModel {
     private var trainsAsked: [String: Date] = [:]
 
     // Navigation
-    /// Launching with "-tab plan" opens that tab. The automatic build uses this for screenshots.
-    var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? .map {
-        didSet { if tab != oldValue { Task { await loadTrains() } } }
+    /// Reopens where it was left. Launching with "-tab plan" opens that tab, which the automatic build uses for screenshots.
+    var tab = UserDefaults.standard.string(forKey: "tab").flatMap(AppTab.init) ?? Store.load("lastTab") ?? .map {
+        didSet { if tab != oldValue { Store.save(tab, "lastTab"); Task { await loadTrains() } } }
     }
     var selection: MapSelection? { didSet { if selection != oldValue { following = nil } } }
     var following: Train.ID?
@@ -67,6 +67,7 @@ final class AppModel {
     private(set) var command = MapCommand(target: .downtown)
     private(set) var location: Coordinate?
     private(set) var locationProblem: String?
+    private(set) var locationDenied = false
 
     // Remembered between launches
     var layers: MapLayers { didSet { Store.save(layers, "layers"); Task { await refreshLayers() } } }
@@ -95,6 +96,8 @@ final class AppModel {
         destination = known(Store.load("destination") ?? "Aga Khan Park & Museum", or: "Kennedy")
         stepFreeOnly = Store.load("stepFree") ?? false
         palette = Store.load("palette") ?? .standard
+        // "-station Union" opens with that station's sheet up, also for screenshots.
+        if let name = UserDefaults.standard.string(forKey: "station"), network.stations[name] != nil { selection = .station(name) }
     }
 
     static func load() async throws -> AppModel {
@@ -224,6 +227,7 @@ final class AppModel {
 
     func findNearby() async {
         locationProblem = nil
+        locationDenied = false
         shownTrip = nil
         selection = .nearby
         do {
@@ -232,6 +236,7 @@ final class AppModel {
             if isInToronto(here) { move(to: .around(here, metres: 700)) }
         } catch {
             locationProblem = error.localizedDescription
+            locationDenied = error is LocationError
         }
     }
 

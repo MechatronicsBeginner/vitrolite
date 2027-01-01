@@ -2,7 +2,7 @@ import Foundation
 
 /// A place worth a train ride.
 struct Place: Identifiable, Hashable, Sendable {
-    enum Kind: String, CaseIterable, Sendable { case eat = "Eat", see = "See", outdoors = "Outdoors", nightOut = "Night out" }
+    enum Kind: String, CaseIterable, Sendable { case eat = "Eat", see = "See", outdoors = "Outdoors", nightOut = "Night Out" }
     enum Time: Sendable {
         case morning, afternoon, evening
 
@@ -17,9 +17,9 @@ struct Place: Identifiable, Hashable, Sendable {
         }
         var phrase: String {
             switch self {
-            case .morning: "this morning"
-            case .afternoon: "this afternoon"
-            case .evening: "tonight"
+            case .morning: "This Morning"
+            case .afternoon: "This Afternoon"
+            case .evening: "Tonight"
             }
         }
     }

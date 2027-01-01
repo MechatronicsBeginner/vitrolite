@@ -7,23 +7,32 @@ struct ArrivalsScreen: View {
     @State private var rows: [[Int]?] = []
     @State private var loaded: String?
     @ScaledMetric private var rowHeight: CGFloat = 62
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var outline: Color { Color(uiColor: .outline(dark: colorScheme == .dark)) }
 
     var body: some View {
         @Bindable var model = model
         let patterns = model.network.patterns(on: model.line), pattern = patterns[min(direction, patterns.count - 1)]
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    ForEach(TransitLine.allCases) { line in
-                        Button { model.line = line } label: {
-                            LineBullet(line, size: 46)
-                                .padding(4)
-                                .overlay { if model.line == line { Circle().stroke(.primary, lineWidth: 3) } }
+                // Scrolls sideways only when large text makes the numbers too wide to fit.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(TransitLine.allCases) { line in
+                            Button { model.line = line } label: {
+                                LineBullet(line, size: 46)
+                                    .padding(4)
+                                    .overlay { if model.line == line { Circle().stroke(Color.primary, lineWidth: 3) } }
+                            }
+                            .accessibilityLabel("Line \(line.rawValue), \(line.name)")
+                            .accessibilityAddTraits(model.line == line ? .isSelected : [])
                         }
-                        .accessibilityLabel("Line \(line.rawValue), \(line.name)")
-                        .accessibilityAddTraits(model.line == line ? .isSelected : [])
                     }
+                    .padding(2)
                 }
+                .scrollIndicators(.hidden)
                 Picker("Direction", selection: $direction) {
                     ForEach(patterns.indices, id: \.self) { i in
                         Text("To " + patterns[i].terminus.replacingOccurrences(of: " Metropolitan Centre", with: "")).tag(i)
@@ -38,7 +47,7 @@ struct ArrivalsScreen: View {
             }
             .padding(16)
         }
-        .navigationTitle("Line \(model.line.rawValue) \(model.line.name)")
+        .navigationTitle(textSize.isAccessibilitySize ? "Line \(model.line.rawValue)" : "Line \(model.line.rawValue) \(model.line.name)")
         .navigationDestination(for: String.self) { station in
             ScrollView { StationDetail(station: station) }
                 .navigationBarTitleDisplayMode(.inline)
@@ -57,6 +66,7 @@ struct ArrivalsScreen: View {
         return ZStack(alignment: .topLeading) {
             model.palette.color(pattern.line)
                 .frame(width: 10, height: rowHeight * CGFloat(pattern.stations.count - 1))
+                .overlay { if colorScheme == .dark { Rectangle().stroke(outline, lineWidth: 1) } }
                 .offset(x: 7, y: rowHeight / 2)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
@@ -64,18 +74,21 @@ struct ArrivalsScreen: View {
                     NavigationLink(value: pattern.stations[i]) {
                         HStack(spacing: 14) {
                             Circle().fill(.white).stroke(Color.trim, lineWidth: 3).frame(width: 15, height: 15).frame(width: 24)
-                            Text(pattern.stations[i]).font(.body.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.8)
-                            Spacer(minLength: 8)
-                            if i == pattern.stations.count - 1 {
-                                Text("End of line").font(.footnote).foregroundStyle(.secondary)
-                            } else if ready, rows.indices.contains(i) {
-                                TimesView(minutes: rows[i])
+                            if textSize.isAccessibilitySize {
+                                // Rows have one fixed height, because the trains beside them are drawn to scale.
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pattern.stations[i]).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                                    times(i, pattern, ready)
+                                }
+                                Spacer(minLength: 0)
                             } else {
-                                ProgressView()
+                                Text(pattern.stations[i]).font(.body.weight(.semibold)).multilineTextAlignment(.leading).lineLimit(2).minimumScaleFactor(0.8)
+                                Spacer(minLength: 8)
+                                times(i, pattern, ready)
                             }
                         }
                         .frame(height: rowHeight)
-                        .overlay(alignment: .bottom) { Divider().padding(.leading, 38) }
+                        .overlay(alignment: .bottom) { VStack { Divider() }.padding(.leading, 38) } // the stack keeps it horizontal
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -87,15 +100,25 @@ struct ArrivalsScreen: View {
                         let y = height(train.position(at: clock.date), pattern)
                         RoundedRectangle(cornerRadius: 5)
                             .fill(model.palette.color(pattern.line))
-                            .stroke(Color.trim, lineWidth: 2.5)
+                            .stroke(outline, lineWidth: 2.5)
                             .frame(width: 18, height: 26)
                             .offset(x: 3, y: y - 13)
-                            .animation(.linear(duration: 1), value: y)
+                            .animation(reduceMotion ? nil : .linear(duration: 1), value: y)
                     }
                 }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func times(_ i: Int, _ pattern: Pattern, _ ready: Bool) -> some View {
+        if i == pattern.stations.count - 1 {
+            Text("End of line").font(.footnote).foregroundStyle(.secondary)
+        } else if ready, rows.indices.contains(i) {
+            TimesView(minutes: rows[i])
+        } else {
+            ProgressView()
         }
     }
 

@@ -2,7 +2,7 @@ import CoreLocation
 
 enum LocationError: LocalizedError {
     case denied
-    var errorDescription: String? { "Location is turned off for Vitrolite. You can allow it in Settings, under Privacy & Security, Location Services." }
+    var errorDescription: String? { "Location is turned off for Vitrolite. Allow it in Settings to see the stops around you." }
 }
 
 /// Asks for the phone's location once, only when the person taps the location button.

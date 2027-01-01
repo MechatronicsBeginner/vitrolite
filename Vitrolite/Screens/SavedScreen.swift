@@ -3,12 +3,12 @@ import SwiftUI
 struct SavedScreen: View {
     @Environment(AppModel.self) private var model
     @State private var findingStop = false
+    @State private var showingSettings = false
 
     var body: some View {
-        @Bindable var model = model
         List {
             if model.savedStations.isEmpty, model.savedStops.isEmpty {
-                ContentUnavailableView("Nothing saved", systemImage: "star", description: Text("Open a station or stop and tap the star."))
+                ContentUnavailableView("Nothing Saved", systemImage: "star", description: Text("Open a station or stop and tap the star."))
             }
             ForEach(model.savedStations, id: \.self) { station in
                 Section {
@@ -25,32 +25,51 @@ struct SavedScreen: View {
                 }
             }
             Section {
-                Button("Find a bus or streetcar stop", systemImage: "magnifyingglass") { findingStop = true }
+                Button("Find a Bus or Streetcar Stop", systemImage: "magnifyingglass") { findingStop = true }
                 NavigationLink { AlertsScreen() } label: {
-                    LabeledContent { Text("\(model.alerts.filter(\.isRail).count)") } label: { Label("Service alerts", systemImage: "exclamationmark.triangle") }
+                    LabeledContent { Text("\(model.alerts.filter(\.isRail).count)") } label: { Label("Service Alerts", systemImage: "exclamationmark.triangle") }
                 }
-            }
-            Section("Line colours") {
-                Picker("Line colours", selection: $model.palette) { ForEach(LinePalette.allCases) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented)
-                HStack { ForEach(TransitLine.allCases) { LineBullet($0) } }
-            }
-            Section("About") {
-                Text("Unofficial. Not affiliated with the TTC. Contains information licensed under the Open Government Licence – Toronto.")
-                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Saved")
+        .toolbar { Button("Settings", systemImage: "gearshape") { showingSettings = true } }
         .sheet(isPresented: $findingStop) { StopSearch() }
+        .sheet(isPresented: $showingSettings) { SettingsScreen() }
     }
 
     private func header(_ title: String, remove: @escaping () -> Void, open: @escaping () -> Void) -> some View {
         HStack {
             Button(title, action: open).font(.headline).foregroundStyle(Color.primary).accessibilityHint("Shows it on the map")
             Spacer()
-            Button(action: remove) { Image(systemName: "star.fill") }.accessibilityLabel("Remove \(title)")
+            Button(action: remove) { Image(systemName: "star.fill").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.accessibilityLabel("Remove \(title)")
         }
         .textCase(nil)
+    }
+}
+
+/// Choices that are rarely changed, kept out of the way of the saved list.
+struct SettingsScreen: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack {
+            List {
+                Section("Line Colours") {
+                    Picker("Line Colours", selection: $model.palette) { ForEach(LinePalette.allCases) { Text($0.label).tag($0) } }
+                        .pickerStyle(.segmented)
+                    ScrollView(.horizontal) { HStack { ForEach(TransitLine.allCases) { LineBullet($0) } } }.scrollIndicators(.hidden)
+                }
+                Section("About") {
+                    Text("Unofficial. Not affiliated with the TTC. Contains information licensed under the Open Government Licence – Toronto.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
     }
 }
 
@@ -67,7 +86,7 @@ struct StopSearch: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(stop.name).foregroundStyle(Color.primary)
-                            Text("Stop \(stop.code)").font(.footnote).foregroundStyle(.secondary)
+                            Text("Stop \(stop.code)").font(.footnote).foregroundStyle(Color.secondary)
                         }
                         Spacer()
                         Image(systemName: model.isSaved(stop) ? "star.fill" : "star")
@@ -77,15 +96,15 @@ struct StopSearch: View {
             }
             .overlay {
                 if search.isEmpty {
-                    ContentUnavailableView("Find a stop", systemImage: "signpost.right", description: Text("Type two street names, or the number on the pole. You can also zoom in on the map and tap a stop."))
+                    ContentUnavailableView("Find a Stop", systemImage: "signpost.right", description: Text("Type two street names, or the number on the pole. You can also zoom in on the map and tap a stop."))
                 } else if hits.isEmpty {
                     ContentUnavailableView.search(text: search)
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "king spadina")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Street names or stop number")
             .navigationTitle("Stops")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }
 }
@@ -97,12 +116,12 @@ struct AlertsScreen: View {
     var body: some View {
         let alerts = everything ? model.alerts : model.alerts.filter(\.isRail)
         List {
-            Toggle("Include bus routes and elevators", isOn: $everything)
+            Toggle("Include Bus Routes and Elevators", isOn: $everything)
             if let problem = model.problems[.alerts] { Text("Could not get alerts. \(problem)").foregroundStyle(.secondary) }
             ForEach(alerts) { AlertCard(alert: $0) }
             if alerts.isEmpty, model.problems[.alerts] == nil { Text("No alerts right now.").foregroundStyle(.secondary) }
         }
-        .navigationTitle("Service alerts")
+        .navigationTitle("Service Alerts")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

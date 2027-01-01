@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct VitroliteApp: App {
     var body: some Scene {
-        WindowGroup { LaunchView().tint(.streetcar) }
+        WindowGroup { LaunchView() }
     }
 }
 
@@ -16,10 +16,11 @@ struct LaunchView: View {
         if let model {
             RootView().environment(model)
         } else {
+            // Plain, like the system launch screen before it, so nothing flashes on the way in.
             ZStack {
-                Color.streetcar.ignoresSafeArea()
+                Color(uiColor: .systemBackground).ignoresSafeArea()
                 if let failure {
-                    Text("Vitrolite could not start. \(failure)").foregroundStyle(.white).padding()
+                    ContentUnavailableView("Vitrolite Could Not Start", systemImage: "exclamationmark.triangle", description: Text(failure))
                 }
             }
             .task {
