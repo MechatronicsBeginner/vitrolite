@@ -217,6 +217,12 @@ enum Spoken {
         return said.joined(separator: " ")
     }
 
+    /// Said instead of a trip, or before the soonest one when that is too late.
+    static func noTrip(to place: String, by deadline: Date?, stepFree: Bool) -> String {
+        let kind = stepFree ? "step-free trip" : "trip"
+        return deadline.map { "No \(kind) gets to \(place) by \(Clock.text($0))." } ?? "No \(kind) to \(place) was found in the next 6 hours."
+    }
+
     private static func sentence(_ text: String) -> String {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.last.map { ".!?".contains($0) } == true ? text : text + "."

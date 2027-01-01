@@ -106,6 +106,17 @@ final class JourneyPlannerTests: XCTestCase {
         XCTAssertEqual(options[1].journey.rides[0].from.time, at(0), "not the one before")
     }
 
+    func testSiriSaysTheLastTripThatMakesIt() async throws {
+        // Two ways to stop 5. The order they are listed in must not decide.
+        let p = try planner([pattern("7", [0, 1], [300], clock(20)), pattern("8", [3, 4], [300], clock(30)), pattern("9", [0, 4], [1800], clock(-20, 0))])
+        let options = await arrive(p, 0, 4, by: 40)
+        XCTAssertEqual(JourneyPlanner.best(options.reversed(), arriveBy: at(40))?.rides.map(\.route), ["7", "8"], "leaves latest")
+        XCTAssertEqual(JourneyPlanner.best(options)?.rides.map(\.route), ["9"], "arrives first")
+        XCTAssertNil(JourneyPlanner.best([], arriveBy: at(40)))
+        XCTAssertEqual(Spoken.noTrip(to: "Pape", by: at(40), stepFree: true), "No step-free trip gets to Pape by \(Clock.text(at(40))).")
+        XCTAssertEqual(Spoken.noTrip(to: "Pape", by: nil, stepFree: false), "No trip to Pape was found in the next 6 hours.")
+    }
+
     func testArriveByUsesLiveTimesOnlyNearNow() async throws {
         let p = try planner([pattern("7", [0, 1, 2], [300, 300], clock(5, 20, 35))])
         // The 8:20 runs nine minutes late, so it no longer makes 8:35.

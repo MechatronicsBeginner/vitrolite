@@ -72,12 +72,13 @@ struct PlanTripIntent: AppIntent {
     static var title: LocalizedStringResource = "Plan a Trip"
     static var description = IntentDescription("Finds the fastest TTC trip, from where you are or from another place.")
     static var parameterSummary: some ParameterSummary {
-        Summary("Plan a trip to \(\.$destination)") { \.$origin; \.$leaveAt; \.$stepFree }
+        Summary("Plan a trip to \(\.$destination)") { \.$origin; \.$leaveAt; \.$arriveBy; \.$stepFree }
     }
 
     @Parameter(title: "To", description: "A TTC station, a stop, or an address or place in Toronto.", requestValueDialog: "Where to?") var destination: DestinationEntity
     @Parameter(title: "From", description: "A TTC station, a stop, or an address in Toronto. Leave empty to start from where you are.") var origin: DestinationEntity?
     @Parameter(title: "Leave At", description: "Leave empty to go now.") var leaveAt: Date?
+    @Parameter(title: "Arrive By", description: "The latest time to be there. Finds the last trip that makes it. Leave empty for the fastest trip.") var arriveBy: Date?
     @Parameter(title: "Step-Free Only", description: "Uses only stations, stops and vehicles that the TTC marks as accessible. Leave empty to use the setting in Vitrolite.") var stepFree: Bool?
 
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
@@ -88,11 +89,13 @@ struct PlanTripIntent: AppIntent {
     func reply() async throws -> Reply {
         let data = try await Assistant.data()
         guard let start = await TripStart.find(origin) else { throw $origin.needsValueError("Your location is not available here. Where are you starting from?") }
-        switch await data.plan(from: start, to: destination.place, leaving: leaveAt, stepFree: stepFree ?? TripStart.stepFree) {
+        switch await data.plan(from: start, to: destination.place, leaving: leaveAt, arriveBy: arriveBy, stepFree: stepFree ?? TripStart.stepFree) {
         case .none(let problem): return Reply(problem)
-        case .found(let trip, let notes):
-            let text = ([Spoken.trip(trip)] + notes).joined(separator: " ")
-            let short = (["Arrive at about \(Clock.text(trip.arrives))."] + notes).joined(separator: " ")
+        case .found(let trip, let late, let notes):
+            let first = late.map { [$0] } ?? []
+            let text = (first + [Spoken.trip(trip)] + notes).joined(separator: " ")
+            let times = (arriveBy == nil ? "Arrive" : "Leave at \(Clock.text(trip.leaves)) to arrive") + " at about \(Clock.text(trip.arrives))."
+            let short = (first + [times] + notes).joined(separator: " ")
             return Reply(text, short: short, .trip(trip))
         }
     }
@@ -122,7 +125,7 @@ struct StartTripIntent: LiveActivityIntent {
         guard let start = await TripStart.find(origin) else { throw $origin.needsValueError("Your location is not available here. Where are you starting from?") }
         switch await data.plan(from: start, to: destination.place, leaving: nil, stepFree: stepFree ?? TripStart.stepFree) {
         case .none(let problem): return Reply(problem)
-        case .found(let trip, let notes):
+        case .found(let trip, _, let notes):
             let companion = await RideCompanion.shared
             guard await companion.canStart(trip) else {
                 let text = trip.rides.isEmpty ? Spoken.trip(trip) : "The next trip leaves at \(Clock.text(trip.leaves)). Start it within an hour of that."

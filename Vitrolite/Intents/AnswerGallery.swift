@@ -45,16 +45,19 @@ struct AnswerGallery: View {
             intent.line = try await line(route)
             return try await intent.reply()
         }
-        func trip(_ from: String, _ to: String, at time: String?) async throws -> Reply {
+        func trip(_ from: String, _ to: String, at time: String?, by deadline: String? = nil) async throws -> Reply {
             let intent = PlanTripIntent(), places = DestinationQuery()
             (intent.origin, intent.destination) = (try await places.entities(matching: from)[0], try await places.entities(matching: to)[0])
             intent.leaveAt = time.flatMap { ISO8601DateFormatter().date(from: $0) }
+            intent.arriveBy = deadline.flatMap { ISO8601DateFormatter().date(from: $0) }
             return try await intent.reply()
         }
         await add("Next arrivals at Pape Station") { try await arrivals("Pape Station", nil) }
         await add("When is the next 72C at Pape?") { try await arrivals("Pape", "72C") }
         await add("Is Line 2 delayed?") { try await alerts("Line 2") }
         await add("How do I get from High Park to Pape on Monday at 8:30?") { try await trip("High Park", "Pape", at: "2027-01-04T08:30:00-05:00") }
+        await add("How do I get from High Park to Pape by 9:30 on Monday?") { try await trip("High Park", "Pape", at: nil, by: "2027-01-04T09:30:00-05:00") }
+        await add("The same, but leaving at 9:20?") { try await trip("High Park", "Pape", at: "2027-01-04T09:20:00-05:00", by: "2027-01-04T09:30:00-05:00") }
         await add("How do I get from Union to an address, now?") { try await trip("Union", "100 Queen St W", at: nil) }
         await add("Next arrivals at Spadina, Line 1 only") { try await arrivals("Spadina", "Line 1") }
         report += "phrases know \((try? await StopEntityQuery().suggestedEntities().count) ?? 0) stops and \((try? await LineQuery().suggestedEntities().count) ?? 0) lines\n"

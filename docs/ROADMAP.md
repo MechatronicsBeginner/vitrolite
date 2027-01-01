@@ -194,6 +194,7 @@ The order is `ntas`, then the TTC's official feed, then the timetable (item 6).
 
 ## 17. Siri, Shortcuts and Spotlight
 - Actions: next arrivals, service alerts, plan a trip, start a trip (Lock Screen countdown and reminders), and two that open the app.
+- Plan a trip takes a time to leave, a time to arrive by, or both. When nothing arrives in time it says so, then gives the soonest trip.
 - They answer without opening the app. The TTC gets 5 seconds, then the timetable answers and says it is scheduled.
 - The new Siri takes requests in people's own words. Apple's developer preview allows that from iOS 27.3 on a phone with Apple Intelligence,
   in builds from Xcode and for TestFlight's internal testers only. App Store submissions open in spring 2027. Checked 1 January 2027:

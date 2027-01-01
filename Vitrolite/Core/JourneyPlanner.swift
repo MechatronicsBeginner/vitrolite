@@ -13,6 +13,12 @@ struct LiveTimes: Sendable {
 /// Plans trips by subway, LRT, streetcar, bus and on foot from the TTC's timetable.
 actor JourneyPlanner {
     struct Option: Hashable, Sendable { let label: String, journey: Journey }
+    /// The one trip to say aloud: the soonest there, or with a deadline the one that leaves latest.
+    static func best(_ options: [Option], arriveBy deadline: Date? = nil) -> Journey? {
+        let trips = options.map(\.journey)
+        return deadline == nil ? trips.min { ($0.arrives, $1.leaves) < ($1.arrives, $0.leaves) } : trips.max { ($0.leaves, $1.arrives) < ($1.leaves, $0.arrives) }
+    }
+
     enum Answer: Sendable {
         /// - Parameter avoided: stations with an elevator out that a step-free trip would have used.
         case found([Option], avoided: [String])
