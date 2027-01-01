@@ -13,6 +13,8 @@ on:
       live: { description: "Check the IDs in the live feeds", type: boolean, default: false }
       testflight: { description: "Send to TestFlight (main only)", type: boolean, default: false }
 permissions: { contents: read }
+# The machine opens Xcode 27.1 unless told otherwise, and that cannot build what the new Siri calls.
+env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
