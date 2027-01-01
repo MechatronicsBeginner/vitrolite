@@ -72,6 +72,8 @@ final class LineAlertTests: XCTestCase {
         let now = at("2027-01-04T08:00")
         XCTAssertEqual(memory.takeNew(from: [closure], now: now), [closure])
         XCTAssertEqual(memory.takeNew(from: [closure], now: now), [])
+        memory.forget(closure)
+        XCTAssertEqual(memory.takeNew(from: [closure], now: now), [closure], "iOS did not take the first one")
         XCTAssertEqual(memory.unseen(in: [closure, delay]), [closure, delay], "a notification is not proof that it was read")
         memory.markSeen([closure, delay], now: now)
         XCTAssertEqual(memory.unseen(in: [closure, delay]), [])

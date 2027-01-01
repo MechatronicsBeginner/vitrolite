@@ -110,7 +110,11 @@ final class LineAlerts: NSObject, UNUserNotificationCenterDelegate {
             content.categoryIdentifier = Self.category
             if index == 0 { content.sound = .default } // one sound, however many there are
             // The same identifier replaces an earlier notification about this alert.
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
+            do { try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil)) } catch {
+                // Without permission it would fail every time, and the Saved tab shows it anyway.
+                await readPermissions()
+                if notificationsAllowed == true { memory.forget(alert) }
+            }
         }
     }
 

@@ -65,6 +65,8 @@ struct AlertSettingsScreen: View {
                 history
             }
         }
+        // "-scrollToEnd YES" photographs the lower half.
+        .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "scrollToEnd") ? .bottom : nil)
         .navigationTitle("Alerts for Your Lines")
         .navigationBarTitleDisplayMode(.inline)
         // Someone may come back from the Settings app with a different answer.

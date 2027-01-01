@@ -86,6 +86,9 @@ struct AlertMemory: Codable, Hashable, Sendable {
         return new
     }
 
+    /// For an alert whose notification iOS did not take, so the next check tries again.
+    mutating func forget(_ alert: ServiceAlert) { entries[alert.id] = nil }
+
     mutating func markSeen(_ alerts: [ServiceAlert], now: Date) {
         for alert in alerts { entries[alert.id] = Entry(effect: alert.effect, seen: true, listed: now) }
     }

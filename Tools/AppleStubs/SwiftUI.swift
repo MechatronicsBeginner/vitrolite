@@ -29,7 +29,7 @@ public struct Hier: ShapeStyle {}; public struct Material: ShapeStyle {}
 public extension ShapeStyle where Self == Color { static var white: Color { .white }; static var black: Color { .black }; static var clear: Color { .clear } }
 public extension ShapeStyle where Self == Hier { static var primary: Hier { .init() }; static var secondary: Hier { .init() } }
 public extension ShapeStyle where Self == Material { static var regularMaterial: Material { .init() } }
-public struct UnitPoint { public static let top = Self(), center = Self() }
+public struct UnitPoint { public static let top = Self(), center = Self(), bottom = Self() }
 public struct LinearGradient: ShapeStyle, Prim { public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {} }
 public struct StrokeStyle { public init(lineWidth: CGFloat = 1, dash: [CGFloat] = []) {} }
 public protocol Shape: View {}
@@ -126,7 +126,7 @@ public extension Toggle { init(isOn: Binding<Bool>, @ViewBuilder label: () -> L)
 public struct DatePickerComponents: OptionSet, Sendable { public init(rawValue: UInt) { self.rawValue = rawValue }; public let rawValue: UInt; public static let hourAndMinute = Self(rawValue: 1), date = Self(rawValue: 2) }
 public struct DatePicker<L: View>: Prim { public init<S: StringProtocol>(_ s: S, selection: Binding<Date>, displayedComponents: DatePickerComponents = [.hourAndMinute, .date]) where L == Text {} }
 public extension View {
-  func badge(_ count: Int) -> some View { Mod() }; func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { Mod() }
+  func defaultScrollAnchor(_ a: UnitPoint?) -> some View { Mod() }; func badge(_ count: Int) -> some View { Mod() }; func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { Mod() }
   func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: () -> V) -> some View { Mod() }
   func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View { Mod() }
 }
