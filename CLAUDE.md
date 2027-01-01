@@ -88,6 +88,7 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
   is public. Apple takes only builds made with the iOS 27 tools from April 2027. Do not add `#available` for anything older.
 
 ## Traps already hit
+- A new iOS 27 simulator shows blank screens for its first five minutes or so. The workflow looks again until a picture has something in it.
 - Two files may not share a name, even in different folders.
 - Phones download from the `timetable-data` and `live-lines` branches. Never delete or rename them, or change a file's format there: publish a new name.
 - Tests that name a date use `CoreTests.january`, not the bundled timetable. A test that only fits today's City data stops every update.
