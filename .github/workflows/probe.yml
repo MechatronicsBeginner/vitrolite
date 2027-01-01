@@ -15,7 +15,7 @@ jobs:
           r=[x for x in json.loads(get(A))["result"]["resources"] if x["format"].upper()=="ZIP"]
           r=max(r,key=lambda x:x.get("last_modified") or x["created"])
           z=zipfile.ZipFile(io.BytesIO(get(r["url"])))
-          new={x["stop_id"]:(x["stop_code"],x["stop_name"],float(x["stop_lat"]),float(x["stop_lon"])) for x in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"),"utf-8-sig")) if x["stop_lat"].strip()}
+          new={x["stop_id"]:(x["stop_code"],x["stop_name"],float(x["stop_lat"]),float(x["stop_lon"])) for x in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"),"utf-8-sig")) if x["stop_lat"].strip() and x["stop_lon"].strip()}
           old={s[0]:tuple(s[1:5]) for s in json.load(open("Vitrolite/Resources/stops.json"))}
           def d(a,b): return math.hypot((a[2]-b[2])*111200,(a[3]-b[3])*80400)
           both=[i for i in old if i in new]; print("SAMEID",len(both),"same code",sum(old[i][0]==new[i][0] for i in both),"median m",round(st.median(d(old[i],new[i]) for i in both)))
