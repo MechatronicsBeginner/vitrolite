@@ -61,6 +61,8 @@ jobs:
             photo "$look-station" 12 -tab map -station Union
             photo "$look-scheduled-station" 12 -tab map -station Spadina -scheduledAt 2027-01-04T08:30:00-05:00
             photo "$look-scheduled-line" 12 -tab arrivals -scheduledAt 2027-01-04T08:30:00-05:00
+            photo "$look-station-alerts" 12 -tab map -station Spadina # an escalator is out there until April 2027
+            photo "$look-plan-step-free" 12 -tab plan -stepFree '<74727565>' # the saved setting is JSON data: "true"
           done
       - uses: actions/upload-artifact@v4
         if: always()

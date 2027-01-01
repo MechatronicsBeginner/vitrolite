@@ -22,8 +22,8 @@ Repo: MechatronicsBeginner/vitrolite. I work on Windows, with no Mac.
 
 ## Permissions
 - You may create branches, push them, and open pull requests in this repo without asking.
-- Ask before merging to main, changing repo visibility or settings, deleting anything, or starting a Mac build
-  once this month's builds pass 12.
+- Ask before merging to main, changing repo visibility or settings, or deleting anything.
+- Mac builds need no asking while the repo is public, on GitHub's standard runners only. Larger runners are billed.
 
 ## Spend tokens on the work
 - One roadmap item per chat. When it is done, tell me to start a new chat.

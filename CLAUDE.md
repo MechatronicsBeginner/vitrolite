@@ -10,20 +10,21 @@
 ## Map (lines)
 | File | Holds |
 | --- | --- |
-| Core/Network.swift (171) | stations, lines, patterns, stops, step-free list, geometry |
+| Core/Network.swift (174) | stations, lines, patterns, stops, step-free list, geometry |
 | Core/Trains.swift (91) | position estimator and tracker |
-| Core/Planner.swift (84) | trip planner (Dijkstra, rapid transit only) |
-| Core/Feeds.swift (188), Protobuf.swift (64) | GTFS-Realtime decoding |
+| Core/Planner.swift (86) | trip planner (Dijkstra, rapid transit only) |
+| Core/Feeds.swift (195), Protobuf.swift (64) | GTFS-Realtime decoding |
+| Core/Elevators.swift (67) | elevator outages: which station, which trips |
 | Core/TransitClient.swift (215) | every network request, with a short cache |
 | Core/Places.swift (61) | Explore entries |
 | Core/Timetable.swift (80) | scheduled departures, for when nothing live answers; data from Tools/timetable.py |
 | Core/Colours.swift (43) | line colours and the contrast sum |
-| App/AppModel.swift (257) | all app state, polling, saved settings, navigation |
+| App/AppModel.swift (279) | all app state, polling, saved settings, navigation |
 | Map/TransitMapView.swift (330) | MKMapView layer, markers, camera |
 | Map/MarkerArt.swift (152) | marker drawing |
 | Screens/Components.swift (221) | shared views: bullets, times, tile sign, pickers |
 | Screens/*Screen.swift | one file per tab |
-| Tests/…/CoreTests.swift (245) | all tests; fake TTC in `testClient` |
+| Tests/…/CoreTests.swift (331) | all tests; fake TTC in `testClient` |
 | Tools/AppleStubs | stand-ins for Apple frameworks, used only by check.sh |
 
 `Vitrolite/` is a synchronized Xcode folder: new files join the app automatically. Never edit project.pbxproj to add one.
@@ -54,4 +55,5 @@ Source: developer.apple.com/design/human-interface-guidelines. Add `.md` to a pa
 - Two sheets cannot be up at once. Open the second from the first one's `onDismiss`.
 - "4 min" means 4.0 to 4.99. The estimator uses 4.5.
 - Step-free trips may ride through a station without elevators. Only boarding, leaving and changing need them.
+- An accessibility alert's platform IDs can include the wrong station. Use `network.stations(for:)`, never the title text.
 - Resources/stops.json is 640 KB. Query it with a one-line script; do not read it.

@@ -10,7 +10,7 @@ Named after the glass tile in the original 1954 subway stations.
 | --- | --- |
 | **Map** | Trains, streetcars, buses and Bike Share docks on Apple Maps, each layer switchable |
 | **Arrivals** | A line diagram with every station and the trains moving along it |
-| **Plan** | Subway and LRT trips, with an optional step-free filter |
+| **Plan** | Subway and LRT trips, with a step-free filter that avoids stations with an elevator out |
 | **Explore** | Places to eat, see and go out, sorted by the station you get off at |
 | **Saved** | Starred stations and stops, a stop finder, service alerts and line colour settings |
 
@@ -22,10 +22,10 @@ been compared against real trains.
 
 | Next up (planned, not built) | |
 | --- | --- |
-| Check the train estimator against reality | Live elevator outages in trip plans |
-| Home Screen widget | Ride-along with "get off next stop" |
-| Bus and streetcar trip planning | GO Transit and UP Express |
-| Alerts for your lines | Fares |
+| Check the train estimator against reality | Home Screen widget |
+| Ride-along with "get off next stop" | Bus and streetcar trip planning |
+| GO Transit and UP Express | Alerts for your lines |
+| Fares | |
 
 Details and what counts as done: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -92,6 +92,7 @@ is 5 to 9 seconds there. Real error is larger, because real trains wait in stati
 - GO Transit and UP Express are not included. Metrolinx requires registering for an API key.
 - Step-free information is in `Core/Network.swift`, checked on 1 January 2027. College, King and Museum were due to get
   elevators by the end of 2026; update the list when they open.
+- An elevator outage rules out the whole station, even if another elevator there still works.
 - `ntas.ttc.ca` is public but undocumented, and can change without notice.
 - Stations and running times are from November 2026, bus stops from March 2026.
 

@@ -171,8 +171,9 @@ struct StationDetail: View {
 
     var body: some View {
         let lines = model.network.lines(at: station), first = lines.first ?? .one
+        let access = model.network.stepFree(station), elevatorOut = access == .yes && model.elevatorOutages[station] != nil
         VStack(alignment: .leading, spacing: 0) {
-            TileSign(title: station, subtitle: model.network.stepFree(station).label, fill: model.palette.color(first), text: model.palette.textColor(first))
+            TileSign(title: station, subtitle: elevatorOut ? "Elevator outage reported" : access.label, fill: model.palette.color(first), text: model.palette.textColor(first))
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     Button("From Here") { model.plan(from: station) }
@@ -185,7 +186,8 @@ struct StationDetail: View {
                 }
                 .buttonStyle(.bordered)
                 StationDepartures(station: station)
-                ForEach(model.alerts.filter { $0.title.localizedCaseInsensitiveContains(station) }.prefix(3)) { AlertCard(alert: $0) }
+                ForEach(model.network.alerts(model.alerts, at: station)) { AlertCard(alert: $0) }
+                if access == .yes, let problem = model.elevatorProblem { Text(problem).font(.footnote).foregroundStyle(.secondary) }
                 let places = Place.all.filter { $0.station == station }
                 if !places.isEmpty {
                     Divider()
