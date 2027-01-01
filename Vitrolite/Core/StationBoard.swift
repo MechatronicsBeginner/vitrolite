@@ -176,7 +176,7 @@ struct BoardLoader: Sendable {
         let current = timetables.load(bundled: bundled, now: now)
         guard TimetableStore.isDue(lastGood: saved.object(forKey: good) as? Date, lastTry: saved.object(forKey: tried) as? Date, now: now) else { return current }
         saved.set(now, forKey: tried)
-        guard let data = try? await client.timetableFile(), let newest = try? timetables.adopt(data, over: current, now: now) else { return current }
+        guard let data = try? await client.cityFile("timetable.json"), let newest = try? timetables.adopt(data, over: current, now: now) else { return current }
         saved.set(now, forKey: good)
         return newest
     }

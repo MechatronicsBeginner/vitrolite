@@ -24,7 +24,7 @@ jobs:
         run: | # readable from api.github.com, whichever storage host the files land on
           cd /tmp/home; ls > names.txt
           note() { python3 -c "import sys;print('::notice title='+sys.argv[1]+'::'+sys.stdin.read()[:3800].replace('%','%25').replace('\n','%0A'))" "$1"; }
-          for f in 8-settings 9-stations 10-station-search 11-picked 11b-closed; do grep -oE "^ *[A-Za-z]+, .*label: '[^']+'.*" $f.txt | sed -E "s/^ *//; s/0x[0-9a-f]+, //" | grep -v "^Key\|^Icon" | cut -c1-170 | tail -32 | note $f; done
+          for f in 14-cold-app; do grep -oE "^ *[A-Za-z]+, .*label: '[^']+'.*" $f.txt | sed -E "s/^ *//; s/0x[0-9a-f]+, //" | grep -v "^Key\|^Icon" | cut -c1-170 | head -40 | note $f; done
           grep -iE "intent = |station|entities" system.log | grep "VitroliteWidget\[" | cut -c1-240 | tail -12 | note intent
           for f in 6-home 12-changed 13-tapped; do grep -iE "line [0-9]|updated|scheduled|vitrolite" $f.txt | sed 's/^ *//' | cut -c1-400 | head -12 | note $f; done
           grep -iE "error|fail|crash|exit|denied|timeout|timed out|jetsam|budget" system.log | grep -i vitrolite | cut -c1-420 | head -14 | note errors

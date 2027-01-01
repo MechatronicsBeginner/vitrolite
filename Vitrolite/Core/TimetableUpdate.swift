@@ -2,22 +2,16 @@ import Foundation
 
 /// A downloaded timetable is only used after these checks. Without them a damaged file could crash the app or show wrong times.
 enum TimetableProblem: Error, Equatable {
-    case empty, dates, service(String), pattern(String)
+    case service(String), pattern(String)
 }
 
 extension Timetable {
     /// Reads a file and refuses it unless it fits this app's stations.
     init(checking data: Data, for network: TransitNetwork, now: Date) throws {
         self = try JSONDecoder().decode(Timetable.self, from: data)
-        guard !periods.isEmpty else { throw TimetableProblem.empty }
-        // A mistyped year would otherwise count as the newest timetable for good.
-        let horizon = Self.day(now.addingTimeInterval(200 * 86400))
+        try Self.checkDates(periods.map { ($0.from, $0.to) }, now: now)
         for period in periods {
-            guard Self.isDay(period.from), Self.isDay(period.to), period.from <= period.to, period.from < horizon else { throw TimetableProblem.dates }
-            for (name, service) in period.services {
-                guard service.days.utf8.count == 7, service.days.allSatisfy({ $0 == "0" || $0 == "1" }),
-                      ([service.from, service.to] + service.add + service.drop).allSatisfy(Self.isDay) else { throw TimetableProblem.service(name) }
-            }
+            for (name, service) in period.services where !service.isSound { throw TimetableProblem.service(name) }
             // A station added to a line moves every later one along, so a file made for another version of the map is useless.
             for pattern in network.patterns {
                 guard let board = period.patterns[pattern.id], board.fits(stations: pattern.stations.count - 1, services: period.services) else {
@@ -25,7 +19,15 @@ extension Timetable {
                 }
             }
         }
-        guard zip(periods, periods.dropFirst()).allSatisfy({ $0.from < $1.from }) else { throw TimetableProblem.dates }
+    }
+
+    /// The dates of the timetables in any of the City files: real days, in order, and not years ahead.
+    static func checkDates(_ periods: [(from: String, to: String)], now: Date) throws {
+        guard !periods.isEmpty else { throw CityFileProblem.empty }
+        // A mistyped year would otherwise count as the newest timetable for good.
+        let horizon = day(now.addingTimeInterval(200 * 86400))
+        guard periods.allSatisfy({ isDay($0.from) && isDay($0.to) && $0.from <= $0.to && $0.from < horizon }),
+              zip(periods, periods.dropFirst()).allSatisfy({ $0.from < $1.from }) else { throw CityFileProblem.dates }
     }
 
     /// The newer file's timetables, plus any from the older one that were still running before they start.
@@ -37,15 +39,21 @@ extension Timetable {
         return Timetable(periods: old.periods.filter { $0.from < start && $0.to >= yesterday } + new.periods)
     }
 
-    /// Later service wins. The City also corrects a timetable already out, and then the later publishing date wins.
     private func isOlder(than other: Timetable) -> Bool {
-        guard let mine = periods.last, let theirs = other.periods.last else { return periods.isEmpty }
-        return (mine.from, mine.published ?? "") < (theirs.from, theirs.published ?? "")
+        guard let mine = version, let theirs = other.version else { return periods.isEmpty }
+        return mine < theirs
     }
+    var version: FileVersion? { periods.last.map { FileVersion(from: $0.from, published: $0.published ?? "") } }
 
-    private static func isDay(_ text: String) -> Bool {
+    fileprivate static func isDay(_ text: String) -> Bool {
         guard text.utf8.count == 8, text.utf8.allSatisfy({ (48...57).contains($0) }) else { return false }
         return date(text) != nil
+    }
+}
+
+extension Timetable.Period.Service {
+    var isSound: Bool {
+        days.utf8.count == 7 && days.allSatisfy { $0 == "0" || $0 == "1" } && ([from, to] + add + drop).allSatisfy(Timetable.isDay)
     }
 }
 

@@ -50,6 +50,13 @@ struct Timetable: Codable, Sendable {
         return calendar.date(from: parts).flatMap { self.day($0) == day ? $0 : nil }
     }
 
+    /// A day near `now` as the timetable sees it: its date, its weekday from Monday as 0, and the moment its times count from.
+    /// That is 12 hours before noon, which is not midnight on the two days a year when the clocks change.
+    static func serviceDay(_ offset: Int, from now: Date) -> (date: String, weekday: Int, start: Date) {
+        let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: calendar.date(byAdding: .day, value: offset, to: now)!)!
+        return (day(noon), (calendar.component(.weekday, from: noon) + 5) % 7, noon.addingTimeInterval(-12 * 3600))
+    }
+
     /// The last day any timetable here covers.
     var lastDay: Date? { periods.map(\.to).max().flatMap(Self.date) }
 
@@ -89,15 +96,12 @@ struct Timetable: Codable, Sendable {
     /// Every departure yesterday (-1), today (0) and tomorrow (1). A day the timetable does not cover is left out.
     /// `rides` picks, from the seconds to each station of a trip, the ones that matter.
     private func days(_ pattern: String, around now: Date, rides: ([Int?]) -> [Int]) -> [Int: [Date]] {
-        let calendar = Self.calendar
         var days: [Int: [Date]] = [:]
         for offset in -1...1 {
-            // Trains after midnight belong to the day before, so yesterday counts too. Timetable times are counted from
-            // 12 hours before noon, which is not midnight on the two days a year when the clocks change.
-            let noon = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: calendar.date(byAdding: .day, value: offset, to: now)!)!
-            let date = Self.day(noon), weekday = (calendar.component(.weekday, from: noon) + 5) % 7
+            // Trains after midnight belong to the day before, so yesterday counts too.
+            let (date, weekday, start) = Self.serviceDay(offset, from: now)
             guard let period = periods.last(where: { $0.from <= date && date <= $0.to }), let board = period.patterns[pattern] else { continue }
-            let start = noon.addingTimeInterval(-12 * 3600), picked = board.runs.map(rides)
+            let picked = board.runs.map(rides)
             days[offset] = []
             for (name, trips) in board.trips where period.services[name]?.runs(on: date, weekday: weekday) == true {
                 for i in stride(from: 0, to: trips.count - 1, by: 2) {
