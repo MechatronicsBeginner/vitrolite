@@ -1,13 +1,15 @@
 # Every push: engine tests on Linux, which is cheap.
 # Mac build: only for commits with [build] in the message, or from the Actions tab.
 # Add [shots] to photograph every tab in the simulator with live TTC data.
+# TestFlight: [testflight] as well as [build], or the box in the Actions tab. Main branch only.
 name: Build
 on:
   push: { paths-ignore: ["**.md"] }
   workflow_dispatch:
     inputs:
       shots: { description: "Take simulator screenshots", type: boolean, default: false }
-permissions: { contents: write }
+      testflight: { description: "Send to TestFlight (main only)", type: boolean, default: false }
+permissions: { contents: read }
 concurrency: { group: "build-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   test:
@@ -30,11 +32,8 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -40; tail -5 build.log; exit 1; }
-      - name: Package
-        run: |
-          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Vitrolite.app Payload/
-          test -f Payload/Vitrolite.app/network.json && test -f Payload/Vitrolite.app/stops.json
-          zip -qry Vitrolite.ipa Payload && ls -lh Vitrolite.ipa
+      - name: Check the data files are inside
+        run: cd build/Build/Products/Release-iphoneos/Vitrolite.app && test -f network.json && test -f stops.json
       - name: Photograph every tab
         if: inputs.shots || contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
@@ -55,8 +54,46 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: Vitrolite, path: "Vitrolite.ipa\nscreens\n*.log", if-no-files-found: ignore, retention-days: 7 }
-      - name: Release
-        if: github.ref == 'refs/heads/main'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "build-${{ github.run_number }}" Vitrolite.ipa --title "Vitrolite build ${{ github.run_number }}" --notes "Install with Sideloadly. See README."
+        with: { name: Vitrolite, path: "screens\n*.log", if-no-files-found: ignore, retention-days: 7 }
+  testflight:
+    needs: iphone
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (inputs.testflight || contains(github.event.head_commit.message, '[testflight]'))
+    runs-on: macos-26
+    timeout-minutes: 30
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        # Logs stay on the runner: they can name the key, and this repo is public.
+        run: |
+          for v in KEY KEY_ID ISSUER TEAM; do [ -n "${!v}" ] || { echo "::error::$v is not set. See README."; exit 1; }; done
+          P8="$RUNNER_TEMP/key.p8"; trap 'rm -f "$P8"' EXIT
+          (umask 077; printf '%s\n' "$KEY" > "$P8")
+          report() { grep -E "error:" "$1" | sort -u | head -20; exit 1; }
+          xcodebuild archive -project Vitrolite.xcodeproj -scheme Vitrolite -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Vitrolite.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}.${{ github.run_attempt }} \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || report "$RUNNER_TEMP/archive.log"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Vitrolite.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$P8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            > "$RUNNER_TEMP/export.log" 2>&1 || report "$RUNNER_TEMP/export.log"
+          echo "Uploaded build ${{ github.run_number }}.${{ github.run_attempt }}"

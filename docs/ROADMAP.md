@@ -16,7 +16,7 @@ One item per chat, in order. Each lists what must be true to call it done. Size:
 | 10 | Fares | S | needs 7 or 8 |
 
 ## 1. First build on the phone
-Push, fix whatever Apple's compiler rejects, review the screenshots, install.
+Push, fix whatever Apple's compiler rejects, review the screenshots, install through TestFlight (setup in the README).
 - Mac build green. Installed on the iPhone 16 Pro Max. Every tab opened with live data.
 - Five stations compared with ttc.ca at the same minute; differences written down here.
 - Map stays smooth with buses on at city zoom.
@@ -35,7 +35,7 @@ The alerts feed already carries them; the planner ignores them.
 
 ## 4. Home Screen widget
 - Small, medium and Lock Screen sizes, fetching the TTC itself through `Core`.
-- The station is chosen in the widget's own settings. That avoids App Groups, whose support on free Apple IDs is unclear.
+- The station is chosen in the widget's own settings. That avoids needing an App Group.
 - Shows arrival clock times, not "3 min", because iOS decides when a widget refreshes and a countdown would go stale.
 - Shows the time it was last updated.
 

@@ -6,15 +6,19 @@ Named after the glass tile in the original 1954 subway stations.
 
 ## Put it on your iPhone from Windows
 
-1. **Build.** Put `[build]` in a commit message, or run **Build** from the repo's Actions tab. One of GitHub's Macs
-   builds it and puts `Vitrolite.ipa` on the Releases page.
-2. **Install.** On the PC, install iTunes and iCloud from apple.com (not the Microsoft Store), then Sideloadly from
-   sideloadly.io. Plug in the iPhone, drag in `Vitrolite.ipa`, enter an Apple ID, press Start.
-3. **Trust.** On the iPhone: Settings, General, VPN & Device Management, your Apple ID, Trust.
-   Then Settings, Privacy & Security, Developer Mode, on.
+The app reaches the phone through Apple's TestFlight. Setup happens once, all of it in a browser:
 
-Sideloadly is not made by Apple and needs an Apple ID sign-in, so a spare Apple ID is the safer choice. With a free
-Apple ID the app must be re-signed every 7 days; Sideloadly can do that by itself over Wi-Fi.
+1. **Join** the [Apple Developer Program](https://developer.apple.com/programs/enroll/): 99 USD a year, age of majority,
+   Apple Account with two-factor authentication.
+2. **Register the app.** At developer.apple.com, Identifiers, add the App ID `io.github.mechatronicsbeginner.vitrolite`.
+   In App Store Connect, Apps, add a new iOS app with that ID. Its name there must be unique on the App Store.
+3. **Make a key.** App Store Connect, Users and Access, Integrations: a team key with the Admin role. Lower roles have
+   been refused when signing this way. The `.p8` file downloads once. Anyone holding it controls the account.
+4. **Store it.** In this repo's Settings, Environments, make `testflight`, limit it to the `main` branch, and add the
+   secrets `ASC_KEY_P8` (the file's whole text), `ASC_KEY_ID`, `ASC_ISSUER_ID` and `APPLE_TEAM_ID`. Never commit them.
+5. **Add yourself** as an internal tester in the app's TestFlight tab, and install TestFlight on the iPhone.
+
+For each build: Actions tab, **Build**, Run workflow on `main`, tick TestFlight. Builds last 90 days.
 
 With a Mac: open `Vitrolite.xcodeproj` in Xcode 16 or newer, pick your team, press Run.
 

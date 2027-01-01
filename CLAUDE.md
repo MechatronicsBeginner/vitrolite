@@ -4,7 +4,8 @@
 - `Tools/check.sh` runs engine tests and type-checks every screen without a Mac. First run installs Swift (about 2 min).
 - `Tools/check.sh types` is types only, about 4 seconds. Use it after each edit.
 - Mac build: put `[build]` in a commit message, or `[build][shots]` to also get simulator screenshots.
-  It costs about 10x a Linux minute while the repo is private, so batch changes first.
+  Batch changes first. `[build][testflight]` on main also sends it to TestFlight.
+- TestFlight keys live only in the `testflight` GitHub environment. This repo is public: never print or commit them.
 
 ## Map (lines)
 | File | Holds |
