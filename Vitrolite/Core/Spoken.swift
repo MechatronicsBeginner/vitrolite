@@ -33,6 +33,20 @@ struct RouteChoice: Hashable, Sendable {
         (TransitLine.allCases.map(\.rawValue) + names.keys.filter(Route.isStreetcar).sorted()).compactMap { RouteChoice(id: $0, names: names) }
     }
 
+    /// Streetcars, then buses, for a list to pick from. Part of a number is enough, so "54" finds the 354 and 954 as well:
+    /// night and express buses on the same street have numbers of their own.
+    static func surface(_ text: String, names: [String: String]) -> [RouteChoice] {
+        let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !["route", "the", "bus", "streetcar"].contains($0) }
+        return sorted(names.keys).compactMap { RouteChoice(id: $0, names: names) }.filter { route in
+            route.line == nil && words.allSatisfy { route.route.contains($0) || route.name.lowercased().contains($0) }
+        }
+    }
+
+    /// Streetcars, then buses, by number.
+    static func sorted(_ routes: some Sequence<String>) -> [String] {
+        routes.sorted { (Route.isStreetcar($0) ? 0 : 1, Int($0) ?? .max, $0) < (Route.isStreetcar($1) ? 0 : 1, Int($1) ?? .max, $1) }
+    }
+
     /// Finds "Line 2", "2", "72C", "the 501", "Queen" and "Bloor-Danforth line".
     static func search(_ text: String, names: [String: String]) -> [RouteChoice] {
         let fillers: Set = ["line", "route", "the", "bus", "streetcar", "subway", "lrt", "train"]
@@ -197,10 +211,7 @@ enum Spoken {
 
     /// The alerts about a route's service, the worst first. Elevators are a different question.
     static func about(_ route: RouteChoice, in alerts: [ServiceAlert]) -> [ServiceAlert] {
-        let order = ["No service", "Reduced service", "Delays", "Detour", "Changed service"]
-        func rank(_ alert: ServiceAlert) -> Int { order.firstIndex(of: alert.effect) ?? order.count }
-        return alerts.filter { $0.effect != "Accessibility" && $0.routes.contains(route.route) }
-            .enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        alerts.filter { $0.effect != "Accessibility" && $0.routes.contains(route.route) }.worstFirst
     }
 
     static func trip(_ trip: Journey) -> String {

@@ -110,10 +110,11 @@ jobs:
             photo "$look-closed-failed" 12 -tab map -station Kennedy -scheduledAt 2027-01-05T03:00:00-05:00
             photo "$look-closed-line" 12 -tab arrivals -closedAt 2027-01-05T03:00:00-05:00
             photo "$look-station-alerts" 12 -tab map -station Spadina # an escalator is out there until April 2027
-            # Lines 1 and 2, weekdays 7 to 7, with elevators. Saved settings are JSON data, written here in hexadecimal.
-            WATCH="<$(printf '{"isOn":true,"lines":["1","2"],"elevators":true,"days":[2,3,4,5,6],"start":420,"end":1140}' | xxd -p | tr -d '\n')>"
+            # Lines 1 and 2, three routes of which 54 and 88 have had long changes, weekdays 7 to 7, with elevators. Saved settings are JSON data, written here in hexadecimal.
+            WATCH="<$(printf '{"isOn":true,"lines":["1","2"],"routes":["501","54","88"],"elevators":true,"days":[2,3,4,5,6],"start":420,"end":1140}' | xxd -p | tr -d '\n')>"
             photo "$look-alert-settings" 12 -tab saved -alertSettings YES -alertWatch "$WATCH"
             photo "$look-alert-settings-end" 12 -tab saved -alertSettings YES -lowerHalf YES -alertWatch "$WATCH"
+            photo "$look-alert-routes" 12 -tab saved -alertSettings YES -pickRoutes YES -alertWatch "$WATCH"
             photo "$look-alerts-saved" 12 -tab saved -alertWatch "$WATCH"
             photo "$look-alerts-badge" 12 -tab explore -alertWatch "$WATCH" -alertMemory '<7b22656e7472696573223a7b7d7d>'
             # A weekday trip with a bus or streetcar, a night trip, and the trip on the map. Trip ends are saved settings too.

@@ -60,6 +60,15 @@ struct ServiceAlert: Identifiable, Hashable, Sendable {
     var isRail: Bool { routes.contains { TransitLine(rawValue: $0) != nil || Route.isStreetcar($0) } }
 }
 
+extension Sequence<ServiceAlert> {
+    /// The ones that stop a trip before the ones that only change it. Otherwise in the TTC's order.
+    var worstFirst: [ServiceAlert] {
+        let order = ["No service", "Reduced service", "Delays", "Detour", "Stop moved", "Changed service"]
+        func rank(_ alert: ServiceAlert) -> Int { order.firstIndex(of: alert.effect) ?? order.count }
+        return enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+}
+
 /// Decoders for the three GTFS-Realtime feeds the TTC publishes.
 enum GTFSRealtime {
     static func vehicles(_ data: Data) throws -> [Vehicle] {

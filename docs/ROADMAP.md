@@ -148,12 +148,13 @@ Register for the key now: approval is manual and can take up to 10 business days
 
 ## 9. Alerts for your lines
 Without a server, iOS chooses when the app may check in the background, so alerts can be late.
-- Pick lines, days and hours. Checks when iOS allows, and always when the app opens.
+- Pick lines, streetcar and bus routes, days and hours. Checks when iOS allows, and always when the app opens.
 - The settings screen says plainly that alerts are not guaranteed.
 - If that proves too weak in a week of use, decide then whether a small server is worth it.
 - The settings screen lists the background checks iOS allowed in the past 7 days. Judge the week by that number.
 - Left for a real phone: the permission question, a check that iOS starts by itself, a banner on the Lock Screen, and a tap on it.
-- Subway and LRT only, with elevators as a choice. Streetcar and bus routes would need a route picker.
+- Elevators are a choice, for stations on the chosen lines. They never count for a bus route, because those alerts name only platforms.
+- Streetcar and bus routes since 1 January 2027. Night and express buses are routes of their own and are chosen separately. Surveys never notify.
 
 ## 10. Fares
 - Cost per trip option, with transfers between TTC and GO, sourced from official pages and dated.
